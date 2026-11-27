@@ -1,0 +1,66 @@
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from threading import Event
+from time import monotonic
+
+from PySide6.QtCore import QThread, Signal
+
+from filewise.contracts.models import AnalysisResult, FileQuery, FileRecord, OperationCancelled
+from filewise.core.analysis.exact import ExactDuplicateService
+from filewise.core.scanning.scanner import ScanOptions, ScanResult, ScanService
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class JobResult:
+    scan: ScanResult
+    records: tuple[FileRecord, ...]
+    analysis: AnalysisResult
+    elapsed_seconds: float
+
+
+class ScanJob(QThread):
+    progress = Signal(object)
+    completed = Signal(object)
+    cancelled = Signal()
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        query: FileQuery,
+        options: ScanOptions | None = None,
+        existing_scan: ScanResult | None = None,
+        scanner: ScanService | None = None,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.cancel_event = Event()
+        self.query = query
+        self.options = options
+        self.existing_scan = existing_scan
+        self.scanner = scanner or ScanService()
+
+    def run(self) -> None:
+        started = monotonic()
+        try:
+            if self.options is not None:
+                scan = self.scanner.scan(self.options, self.cancel_event, self.progress.emit)
+            elif self.existing_scan is not None:
+                scan = self.existing_scan
+            else:
+                raise ValueError("No folders or catalog supplied.")
+            snapshot = scan.catalog.snapshot(self.query)
+            analysis = ExactDuplicateService().analyze(
+                snapshot, self.cancel_event, self.progress.emit
+            )
+            if self.cancel_event.is_set():
+                raise OperationCancelled
+            self.completed.emit(JobResult(scan, snapshot.records, analysis, monotonic() - started))
+        except OperationCancelled:
+            self.cancelled.emit()
+        except Exception as error:
+            logger.exception("FileWise job failed")
+            self.failed.emit(str(error) or type(error).__name__)

@@ -1,0 +1,109 @@
+# FileWise team handoff
+
+## Current milestone
+
+Phase 1 foundation and the first shared milestone are implemented: select folders,
+scan metadata, index files in an AVL tree, identify exact copies, and display them.
+The code is local desktop Python/PySide6; no server, login, or database is required.
+Confirm the language and submission rules against the full coursework brief.
+
+## Ownership
+
+| Owner | Module responsibility | Next action |
+| --- | --- | --- |
+| Pahan / Phase 1 | `contracts`, `core/scanning`, `core/indexing`, scanning UI and worker infrastructure | Run the demo, study AVL operations, verify the coursework rubric and scanning policies. |
+| Teammate 2 / Phase 2 | `core/analysis` | Extend the existing exact-match service with extraction, text similarity, image hashing, related groups, recommendations, and document differences. |
+| Teammate 3 / Phase 3 | Results/comparison UI, application coordination, future recycling service and distribution | Extend the existing review UI; connect comparison outputs, then implement reviewed and confirmed recycling. |
+
+The exact-match baseline is already implemented. Teammate 2 should extend it rather
+than create a second scanner or competing duplicate pipeline. The initial results
+UI is likewise the starting point for Teammate 3.
+
+## Shared contracts
+
+`contracts/models.py` contains immutable dataclasses. Review changes with affected
+teammates before merging.
+
+- `FileRecord`: stable normalized-path UUID, scan ID, absolute path, byte size,
+  modification/creation timestamps, OS ctime, device and inode identity. Windows
+  path-stat and descriptor-stat ctime are compared only within their own APIs.
+- `FileQuery`: inclusive modification lower bound, exclusive upper bound,
+  normalized extensions, minimum/maximum byte sizes.
+- `ScanOptions`: folder roots and recursion.
+- `CatalogSnapshot`: scan ID, catalog revision, and record tuple.
+- `ExactGroup`: size/hash group identity, SHA-256, members ordered newest first.
+- `AnalysisResult`: source scan/revision, groups, warnings, hashed-file count.
+- `Progress` and `Issue`: one reporting convention for background jobs.
+
+Scores and similarity contracts are deliberately not invented as completed
+features. Phase 2 should add explicit method, configuration, file pair, score,
+extraction status, and grouping semantics before implementing those features.
+
+## Existing service APIs
+
+| Interface | Input | Output |
+| --- | --- | --- |
+| `ScanService.scan` | `ScanOptions`, optional cancellation event and progress callback | `ScanResult`: complete catalog, issues, excluded-entry count |
+| `FileCatalog.query` | `FileQuery` | Tuple of matching records; AVL range first, metadata filters second |
+| `FileCatalog.snapshot` | Optional `FileQuery` | Versioned immutable snapshot |
+| `FileCatalog.add` | Record belonging to the scan | Insert or refresh record and timestamp index |
+| `FileCatalog.remove` | File ID | Boolean; removes record and updates/rebalances AVL |
+| `ExactDuplicateService.analyze` | Snapshot, optional cancellation and progress | `AnalysisResult` |
+
+The catalog is owned by one job at a time. The GUI only receives it after that job
+finishes. Future concurrent mutation needs explicit synchronization/snapshots.
+Treat exposed AVL nodes as read-only outside the indexing module.
+
+## AVL explanation for the coursework
+
+Each distinct full modification timestamp is one node; equal keys hold a dictionary
+of records by file ID. Heights and balance factors are maintained on insert/delete.
+LL/RR cases use one rotation; LR/RL use two. Removing one record preserves its
+timestamp node until the bucket becomes empty. Deleting a two-child node moves the
+successor's complete bucket before rebalancing.
+
+For `u` timestamp nodes, search and structural insertion/deletion cost O(log u).
+Returning `k` file records from a date range costs O(log u + k). Dictionary bucket
+updates are expected O(1). Validation is a separate O(n) diagnostic, not part of
+normal per-record insertion. Demonstrate this with the AVL explorer and:
+
+```powershell
+.\.venv\Scripts\python.exe -m filewise --avl-demo
+```
+
+## Before adding similarity
+
+Agree supported extraction coverage, TXT encodings, PDF scans/encryption, DOCX
+tables/headers, normalization, method-specific thresholds, cross-format matching,
+and non-transitive group behavior. Never require equal sizes for near-duplicate
+matching. Similarity does not establish exact binary equality. Audio/video
+similarity remains future scope; exact matching already handles their bytes.
+
+## Before adding recycling
+
+Add a separate reviewed-plan contract and a Windows adapter. Revalidate selected
+file state and reconcile per-file outcomes. Only confirmed successes call catalog
+removal; recompute affected groups. Fail without permanently deleting files when
+recycling is unavailable. Test real recycling only with disposable fixtures.
+Explain that recycling does not immediately reclaim disk space.
+
+## Working together
+
+1. Pull `main` before starting a feature.
+2. Create a short feature branch, such as `phase2/text-extraction`.
+3. Extend the existing contracts and modules; keep algorithms independent of Qt.
+4. Add meaningful tests for the feature and run the existing checks.
+5. Review shared-model and integration changes with the affected owner.
+6. Merge small working increments and keep `main` runnable.
+
+## Acceptance gates
+
+- Gate 1 (implemented): demo gives 6 files / 2 exact groups; AVL date filtering,
+  buckets, search, deletion, and balancing are testable.
+- Gate 2: supported documents/images produce calibrated similarity results;
+  unsupported formats still receive exact checks; comparison limitations are visible.
+- Gate 3: readable document differences and newest-first related groups are integrated.
+- Gate 4: selected files move to the Recycle Bin only after review and confirmation;
+  cancellation, stale files, unsupported locations, and partial failure are tested.
+- Gate 5: verify the full PDF requirements and run the packaged build on the
+  agreed Windows demonstration machine.
