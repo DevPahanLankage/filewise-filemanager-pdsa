@@ -119,3 +119,23 @@ class AnalysisResult:
 
 class OperationCancelled(Exception):
     """Cooperative cancellation: discard this job, preserving previous results."""
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedGroup:
+    group_id: str
+    similarity_type: str
+    members: tuple[FileRecord, ...]
+    average_similarity: float
+
+    @property
+    def recommended_file_id(self) -> str:
+        return self.members[0].file_id
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedAnalysisResult:
+    scan_id: str
+    catalog_revision: int
+    related_groups: tuple[RelatedGroup, ...]
+    issues: tuple[Issue, ...]

@@ -4,9 +4,9 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from filewise.contracts.models import ScanOptions
+from filewise.core.analysis.image_hashing import ImageHashingService
 from filewise.core.scanning.policy import ScanPolicy
 from filewise.core.scanning.scanner import ScanService
-from filewise.core.analysis.image_hashing import ImageHashingService
 
 
 def scan(root: Path):
