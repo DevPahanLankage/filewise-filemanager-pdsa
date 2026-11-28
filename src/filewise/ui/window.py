@@ -285,7 +285,17 @@ class MainWindow(QMainWindow):
         self.duplicate_stack.addWidget(empty)
         self.duplicates_tree = self._file_tree()
         self.duplicate_stack.addWidget(self.duplicates_tree)
+        
+        duplicate_actions = QHBoxLayout()
+        self.select_older_button = QPushButton("Select older copies")
+        self.select_older_button.setObjectName("subtle")
+        self.select_older_button.clicked.connect(self._select_older_copies)
+        duplicate_actions.addStretch()
+        duplicate_actions.addWidget(self.select_older_button)
+        duplicate_layout.addLayout(duplicate_actions)
+        
         duplicate_layout.addWidget(self.duplicate_stack)
+
         self.tabs.addTab(duplicate_page, "Exact duplicates")
         self.files_tree = self._file_tree()
         self.files_tree.setRootIsDecorated(False)
@@ -727,6 +737,36 @@ class MainWindow(QMainWindow):
         self._syncing = True
         for other in self._file_items[file_id]:
             other.setCheckState(0, item.checkState(0))
+        self._syncing = False
+        self._update_selection_text()
+
+    @Slot()
+    def _select_older_copies(self) -> None:
+        if not self.result or not self.result.analysis.exact_groups:
+            return
+        
+        older_file_ids = set()
+        
+        for group in self.result.analysis.exact_groups:
+            newest = max(record.modified_ns for record in group.members)
+            
+            for record in group.members:
+                if record.modified_ns < newest:
+                    older_file_ids.add(record.file_id)
+                    
+        self._syncing = True
+        self._selected.clear()
+        self._selected.update(older_file_ids)
+        
+        for file_id, items in self._file_items.items():
+            state = (
+                Qt.CheckState.Checked
+                if file_id in older_file_ids
+                else Qt.CheckState.Unchecked
+            )
+            for item in items:
+                item.setCheckState(0, state)
+            
         self._syncing = False
         self._update_selection_text()
 
