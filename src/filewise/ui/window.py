@@ -627,7 +627,18 @@ class MainWindow(QMainWindow):
                 ],
             )
             parent.setFlags(parent.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            parent.setToolTip(0, "Matching size and SHA-256: " + group.sha256)
+            parent.setToolTip(
+                0,
+                "Exact binary copies: matching size and SHA-256. "
+                "The newest modified file is suggested to keep. "
+                "This recommendation is based on timestamps, not content quality. "
+                "SHA-256: " + group.sha256,
+            )
+            parent.setToolTip(
+                1,
+                "Estimated logical size of the extra exact copies. "
+                "This is not guaranteed physical disk space savings.",
+            )
             font = parent.font(0)
             font.setBold(True)
             parent.setFont(0, font)
