@@ -7,7 +7,13 @@ from time import monotonic
 
 from PySide6.QtCore import QThread, Signal
 
-from filewise.contracts.models import AnalysisResult, FileQuery, FileRecord, OperationCancelled
+from filewise.contracts.models import (
+    AnalysisResult,
+    FileQuery,
+    FileRecord,
+    OperationCancelled,
+)
+from filewise.core.analysis.comparison import ComparisonService
 from filewise.core.analysis.service import AnalysisService
 from filewise.core.scanning.scanner import ScanOptions, ScanResult, ScanService
 
@@ -61,4 +67,38 @@ class ScanJob(QThread):
             self.cancelled.emit()
         except Exception as error:
             logger.exception("FileWise job failed")
+            self.failed.emit(str(error) or type(error).__name__)
+
+class ComparisonJob(QThread):
+    progress = Signal(object)
+    completed = Signal(object)
+    cancelled = Signal()
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        left: FileRecord,
+        right: FileRecord,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.cancel_event = Event()
+        self.left = left
+        self.right = right
+
+    def run(self) -> None:
+        try:
+            result = ComparisonService().compare(
+                self.left,
+                self.right,
+                self.cancel_event,
+                self.progress.emit,
+            )
+            if self.cancel_event.is_set():
+                raise OperationCancelled
+            self.completed.emit(result)
+        except OperationCancelled:
+            self.cancelled.emit()
+        except Exception as error:
+            logger.exception("Document comparison failed")
             self.failed.emit(str(error) or type(error).__name__)
