@@ -9,7 +9,12 @@ def main() -> int:
     parser.add_argument("folders", nargs="*", type=Path, help="Folders to preselect")
     parser.add_argument("--demo", action="store_true", help="Create and scan six example files")
     parser.add_argument("--avl-demo", action="store_true", help="Print the AVL operation demo")
+    parser.add_argument("--analysis-demo", action="store_true", help="Run the Phase 2 backend demo")
     args = parser.parse_args()
+    if args.analysis_demo:
+        from filewise.demo import run_analysis_demo
+
+        return run_analysis_demo()
     if args.avl_demo:
         from filewise.core.indexing.demo import operation_demo
 

@@ -8,7 +8,7 @@ from time import monotonic
 from PySide6.QtCore import QThread, Signal
 
 from filewise.contracts.models import AnalysisResult, FileQuery, FileRecord, OperationCancelled
-from filewise.core.analysis.exact import ExactDuplicateService
+from filewise.core.analysis.service import AnalysisService
 from filewise.core.scanning.scanner import ScanOptions, ScanResult, ScanService
 
 logger = logging.getLogger(__name__)
@@ -53,9 +53,7 @@ class ScanJob(QThread):
             else:
                 raise ValueError("No folders or catalog supplied.")
             snapshot = scan.catalog.snapshot(self.query)
-            analysis = ExactDuplicateService().analyze(
-                snapshot, self.cancel_event, self.progress.emit
-            )
+            analysis = AnalysisService().analyze(snapshot, self.cancel_event, self.progress.emit)
             if self.cancel_event.is_set():
                 raise OperationCancelled
             self.completed.emit(JobResult(scan, snapshot.records, analysis, monotonic() - started))

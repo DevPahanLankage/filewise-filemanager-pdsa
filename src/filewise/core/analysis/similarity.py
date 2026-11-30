@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-import re
+import unicodedata
 from collections import Counter
 
 
@@ -11,11 +11,25 @@ class TextSimilarityService:
     @staticmethod
     def _tokenize(text: str) -> list[str]:
         """Convert text into normalized word tokens."""
-        return re.findall(r"\b\w+\b", text.casefold())
+        normalized = unicodedata.normalize("NFKC", text).casefold()
+        # Preserve combining marks in scripts such as Sinhala instead of
+        # splitting a written word into disconnected consonant fragments.
+        words: list[str] = []
+        current: list[str] = []
+        for character in normalized:
+            category = unicodedata.category(character)[0]
+            if category in {"L", "N"} or (category == "M" and current) or character == "_":
+                current.append(character)
+            elif current:
+                words.append("".join(current))
+                current.clear()
+        if current:
+            words.append("".join(current))
+        return words
 
     @staticmethod
     def _calculate_tf_idf(
-        documents: list[list[str]],
+        documents: list[Counter[str]],
     ) -> list[dict[str, float]]:
         """Calculate TF-IDF vectors for the supplied documents."""
         document_count = len(documents)
@@ -28,8 +42,8 @@ class TextSimilarityService:
         vectors: list[dict[str, float]] = []
 
         for tokens in documents:
-            frequencies = Counter(tokens)
-            total_words = len(tokens)
+            frequencies = tokens
+            total_words = sum(tokens.values())
 
             vector: dict[str, float] = {}
 
@@ -72,16 +86,18 @@ class TextSimilarityService:
 
     def compare(self, text_a: str, text_b: str) -> float:
         """Return similarity between 0.0 and 1.0."""
-        if not text_a.strip() or not text_b.strip():
+        return self.compare_prepared(self.prepare(text_a), self.prepare(text_b))
+
+    def prepare(self, text: str) -> Counter[str]:
+        """Tokenize each file once for the many-pair analysis path."""
+        return Counter(self._tokenize(text))
+
+    def compare_prepared(self, left: Counter[str], right: Counter[str]) -> float:
+        documents = [left, right]
+        if not documents[0] or not documents[1]:
             return 0.0
-
-        if text_a == text_b:
+        if documents[0] == documents[1]:
             return 1.0
-
-        documents = [
-            self._tokenize(text_a),
-            self._tokenize(text_b),
-        ]
 
         vectors = self._calculate_tf_idf(documents)
 

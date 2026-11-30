@@ -1,19 +1,23 @@
 from __future__ import annotations
 
 import math
-import os
-import stat
+import warnings
 from collections.abc import Sequence
 from io import BytesIO
+from threading import Event
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
-from filewise.contracts.models import FileRecord
-from filewise.core.scanning.policy import is_link_or_reparse
+from filewise.contracts.models import AnalysisOptions, FileRecord
+from filewise.core.analysis.content import (
+    AnalysisInputError,
+    FileChangedError,
+    check_cancel,
+    read_content,
+    validate_record,
+)
 
-
-class ImageChangedError(OSError):
-    """Raised when an image changes during hashing."""
+ImageChangedError = FileChangedError
 
 
 class ImageHashingService:
@@ -24,52 +28,51 @@ class ImageHashingService:
     HASH_SIZE = 8
     IMAGE_SIZE = 32
 
-    def hash_image(self, record: FileRecord) -> str:
+    def hash_image(
+        self,
+        record: FileRecord,
+        cancel: Event | None = None,
+        options: AnalysisOptions | None = None,
+    ) -> str:
         """Generate a 64-bit perceptual hash for an image file."""
 
         if record.extension not in self.SUPPORTED_EXTENSIONS:
             raise ValueError(f"Unsupported image type: {record.extension}")
 
-        if not record.comparison_allowed:
-            raise ValueError("This file cannot be compared.")
-
-        before = record.path.lstat()
-
-        if is_link_or_reparse(record.path, before):
-            raise ImageChangedError("Links cannot be hashed.")
-
-        self._check_state(record, before)
-
-        with record.path.open("rb") as source:
-            opened = os.fstat(source.fileno())
-            self._check_state(record, opened)
-
-            content = source.read()
-
-            finished = os.fstat(source.fileno())
-            self._check_state(record, finished)
-
-        after = record.path.lstat()
-
-        if is_link_or_reparse(record.path, after):
-            raise ImageChangedError("The file was replaced with a link.")
-
-        self._check_state(record, after)
-
+        content = read_content(record, cancel, options or AnalysisOptions())
         try:
-            with Image.open(BytesIO(content)) as image:
-                image.load()
-                grayscale = image.convert("L")
-                resized = grayscale.resize(
-                    (self.IMAGE_SIZE, self.IMAGE_SIZE),
-                    Image.Resampling.LANCZOS,
-                )
-                pixels = list(resized.get_flattened_data())
-
-        except (UnidentifiedImageError, OSError, ValueError) as error:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(BytesIO(content)) as image:
+                    if image.width * image.height > 25_000_000:
+                        raise AnalysisInputError(
+                            "resource_limit", "Image exceeds 25 million pixels."
+                        )
+                    if getattr(image, "n_frames", 1) > 1:
+                        raise AnalysisInputError(
+                            "unsupported", "Multi-frame image similarity is not supported."
+                        )
+                    check_cancel(cancel)
+                    image.load()
+                    oriented = ImageOps.exif_transpose(image).convert("RGBA")
+                    background = Image.new("RGBA", oriented.size, "white")
+                    background.alpha_composite(oriented)
+                    grayscale = background.convert("L")
+                    resized = grayscale.resize(
+                        (self.IMAGE_SIZE, self.IMAGE_SIZE),
+                        Image.Resampling.LANCZOS,
+                    )
+                    pixels = list(resized.get_flattened_data())
+        except AnalysisInputError:
+            raise
+        except (Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
+            raise AnalysisInputError(
+                "resource_limit", "Image exceeds safe decoding limits."
+            ) from error
+        except (UnidentifiedImageError, OSError, ValueError, SyntaxError) as error:
             raise ValueError("Could not read image file.") from error
 
-        coefficients = self._calculate_dct(pixels)
+        coefficients = self._calculate_dct(pixels, cancel)
 
         # Exclude the DC coefficient when calculating the median.
         values = [
@@ -87,12 +90,15 @@ class ImageHashingService:
             for column in range(self.HASH_SIZE):
                 bits = (bits << 1) | (coefficients[row][column] > median)
 
+        validate_record(record)
+        check_cancel(cancel)
         return f"{bits:016x}"
 
     @classmethod
     def _calculate_dct(
         cls,
         pixels: Sequence[int],
+        cancel: Event | None = None,
     ) -> list[list[float]]:
         """Calculate the top-left 8x8 coefficients of a 2D DCT."""
 
@@ -110,6 +116,7 @@ class ImageHashingService:
         result = []
 
         for vertical in range(hash_size):
+            check_cancel(cancel)
             row = []
 
             for horizontal in range(hash_size):
@@ -151,15 +158,3 @@ class ImageHashingService:
         distance = (value_a ^ value_b).bit_count()
 
         return 1.0 - distance / 64
-
-    @staticmethod
-    def _check_state(record: FileRecord, info: os.stat_result) -> None:
-        state = (
-            info.st_size,
-            info.st_mtime_ns,
-            info.st_dev,
-            info.st_ino,
-        )
-
-        if state != record.state or not stat.S_ISREG(info.st_mode):
-            raise ImageChangedError("File changed since scanning. Scan again before hashing.")

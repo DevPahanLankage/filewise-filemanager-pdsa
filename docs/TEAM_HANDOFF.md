@@ -4,6 +4,7 @@
 
 Phase 1 foundation and the first shared milestone are implemented: select folders,
 scan metadata, index files in an AVL tree, identify exact copies, and display them.
+Phase 2 backend analysis is also implemented; see [the API guide](PHASE_2.md).
 The code is local desktop Python/PySide6; no server, login, or database is required.
 Confirm the language and submission rules against the full coursework brief.
 
@@ -12,7 +13,7 @@ Confirm the language and submission rules against the full coursework brief.
 | Owner | Module responsibility | Next action |
 | --- | --- | --- |
 | Pahan / Phase 1 | `contracts`, `core/scanning`, `core/indexing`, scanning UI and worker infrastructure | Run the demo, study AVL operations, verify the coursework rubric and scanning policies. |
-| Teammate 2 / Phase 2 | `core/analysis` | Extend the existing exact-match service with extraction, text similarity, image hashing, related groups, recommendations, and document differences. |
+| Teammate 2 / Phase 2 | `core/analysis` | Backend complete with documented coverage and limits; maintain the analysis contracts and regression tests. |
 | Teammate 3 / Phase 3 | Results/comparison UI, application coordination, future recycling service and distribution | Extend the existing review UI; connect comparison outputs, then implement reviewed and confirmed recycling. |
 
 The exact-match baseline is already implemented. Teammate 2 should extend it rather
@@ -35,9 +36,11 @@ teammates before merging.
 - `AnalysisResult`: source scan/revision, groups, warnings, hashed-file count.
 - `Progress` and `Issue`: one reporting convention for background jobs.
 
-Scores and similarity contracts are deliberately not invented as completed
-features. Phase 2 should add explicit method, configuration, file pair, score,
-extraction status, and grouping semantics before implementing those features.
+Phase 2 adds `AnalysisOptions`, `SimilarityMatch`, `RelatedGroup`,
+`RelatedAnalysisResult`, `ExtractedText`, `DiffBlock`, and `DocumentDiff`.
+The extended `AnalysisResult` preserves its original fields and adds related
+groups, options, and an explicit related-completeness flag. Pair evidence includes
+below-threshold pairs inside a connected group, the method version, and threshold.
 
 ## Existing service APIs
 
@@ -49,6 +52,8 @@ extraction status, and grouping semantics before implementing those features.
 | `FileCatalog.add` | Record belonging to the scan | Insert or refresh record and timestamp index |
 | `FileCatalog.remove` | File ID | Boolean; removes record and updates/rebalances AVL |
 | `ExactDuplicateService.analyze` | Snapshot, optional cancellation and progress | `AnalysisResult` |
+| `AnalysisService.analyze` | Snapshot, optional cancellation and progress | Combined exact and related `AnalysisResult` |
+| `ComparisonService.compare` | Left/right `FileRecord`, optional cancellation and progress | Directional `DocumentDiff`, coverage issues, completion flag |
 
 The catalog is owned by one job at a time. The GUI only receives it after that job
 finishes. Future concurrent mutation needs explicit synchronization/snapshots.
@@ -71,12 +76,13 @@ normal per-record insertion. Demonstrate this with the AVL explorer and:
 .\.venv\Scripts\python.exe -m filewise --avl-demo
 ```
 
-## Before adding similarity
+## Similarity handoff
 
-Agree supported extraction coverage, TXT encodings, PDF scans/encryption, DOCX
-tables/headers, normalization, method-specific thresholds, cross-format matching,
-and non-transitive group behavior. Never require equal sizes for near-duplicate
-matching. Similarity does not establish exact binary equality. Audio/video
+Coverage, encodings, method versions, thresholds, grouping semantics, and bounded
+resource policies are documented in [PHASE_2.md](PHASE_2.md). The worker already
+runs combined analysis. Phase 3 must display issues, incomplete-result flags,
+pair-level evidence, and timestamp ties. Never present a related group as proof
+that every pair exceeds the threshold or as an exact-content match. Audio/video
 similarity remains future scope; exact matching already handles their bytes.
 
 ## Before adding recycling

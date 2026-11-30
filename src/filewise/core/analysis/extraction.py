@@ -1,89 +1,144 @@
 from __future__ import annotations
 
-import os
-import stat
 from io import BytesIO
+from threading import Event
 
 from docx import Document
+from docx.table import Table
+from docx.text.paragraph import Paragraph
 from pypdf import PdfReader
 
-from filewise.contracts.models import FileRecord
-from filewise.core.scanning.policy import is_link_or_reparse
+from filewise.contracts.models import (
+    AnalysisOptions,
+    ExtractedText,
+    FileRecord,
+    Issue,
+    OperationCancelled,
+)
+from filewise.core.analysis.content import (
+    AnalysisInputError,
+    FileChangedError,
+    check_cancel,
+    read_content,
+    validate_record,
+)
+
+__all__ = ["FileChangedError", "TextExtractionService", "UnsupportedFileTypeError"]
 
 
-class UnsupportedFileTypeError(ValueError):
-    """Raised when a file format is not supported for text extraction."""
-
-
-class FileChangedError(OSError):
-    """Raised when a file changes during extraction."""
+class UnsupportedFileTypeError(AnalysisInputError):
+    def __init__(self, message: str) -> None:
+        super().__init__("unsupported", message)
 
 
 class TextExtractionService:
-    """Extract text from TXT, PDF and DOCX files."""
+    """UTF-8/BOM UTF-16 TXT, PDF text layers, DOCX body paragraphs and tables."""
 
     SUPPORTED_EXTENSIONS = frozenset({".txt", ".pdf", ".docx"})
 
-    def extract(self, record: FileRecord) -> str:
+    def extract(
+        self,
+        record: FileRecord,
+        cancel: Event | None = None,
+        options: AnalysisOptions | None = None,
+    ) -> str:
+        """Compatibility API; use extract_document to retain coverage warnings."""
+        return self.extract_document(record, cancel, options).text
+
+    def extract_document(
+        self,
+        record: FileRecord,
+        cancel: Event | None = None,
+        options: AnalysisOptions | None = None,
+    ) -> ExtractedText:
+        options = options or AnalysisOptions()
+        check_cancel(cancel)
         if record.extension not in self.SUPPORTED_EXTENSIONS:
             raise UnsupportedFileTypeError(f"Unsupported file type: {record.extension}")
+        content = read_content(record, cancel, options)
+        issues: list[Issue] = []
+        parts: list[str] = []
+        length = 0
 
-        if not record.comparison_allowed:
-            raise UnsupportedFileTypeError("This file cannot be compared.")
-
-        before = record.path.lstat()
-
-        if is_link_or_reparse(record.path, before):
-            raise FileChangedError("Links cannot be extracted.")
-
-        self._check_state(record, before)
-
-        with record.path.open("rb") as source:
-            opened = os.fstat(source.fileno())
-            self._check_state(record, opened)
-
-            content = source.read()
-
-            finished = os.fstat(source.fileno())
-            self._check_state(record, finished)
-
-        after = record.path.lstat()
-
-        if is_link_or_reparse(record.path, after):
-            raise FileChangedError("The file was replaced with a link.")
-
-        self._check_state(record, after)
+        def append(text: str) -> None:
+            nonlocal length
+            check_cancel(cancel)
+            length += len(text) + bool(parts)
+            if length > options.max_text_characters:
+                raise AnalysisInputError(
+                    "resource_limit", "Extracted text exceeds the configured limit."
+                )
+            parts.append(text)
 
         if record.extension == ".txt":
+            encoding = "utf-16" if content.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig"
             try:
-                return content.decode("utf-8-sig")
+                append(content.decode(encoding))
             except UnicodeDecodeError as error:
-                raise ValueError("The text file is not valid UTF-8.") from error
-
-        if record.extension == ".pdf":
+                raise AnalysisInputError(
+                    "unsupported_encoding", "TXT requires UTF-8 or UTF-16 with a byte-order mark."
+                ) from error
+        elif record.extension == ".pdf":
             try:
                 reader = PdfReader(BytesIO(content))
-                return "\n".join(page.extract_text() or "" for page in reader.pages)
+                if reader.is_encrypted:
+                    raise AnalysisInputError("encrypted", "Encrypted PDFs are not text-compared.")
+                empty_pages = 0
+                for page in reader.pages:
+                    check_cancel(cancel)
+                    text = page.extract_text() or ""
+                    empty_pages += not text.strip()
+                    append(text)
+                if empty_pages and empty_pages < len(reader.pages):
+                    issues.append(
+                        Issue(
+                            record.path,
+                            "partial_text",
+                            f"{empty_pages} PDF page(s) have no extractable text. "
+                            "OCR is not included.",
+                        )
+                    )
+            except (AnalysisInputError, OperationCancelled):
+                raise
             except Exception as error:
-                raise ValueError("Could not extract text from PDF.") from error
-
-        if record.extension == ".docx":
+                raise AnalysisInputError("unreadable", "Could not extract PDF text.") from error
+        else:
             try:
                 document = Document(BytesIO(content))
-                return "\n".join(paragraph.text for paragraph in document.paragraphs)
             except Exception as error:
-                raise ValueError("Could not extract text from DOCX.") from error
+                raise AnalysisInputError("unreadable", "Could not open DOCX document.") from error
+            seen_cells = set()
 
-        raise UnsupportedFileTypeError(f"Unsupported file type: {record.extension}")
+            def visit(container) -> None:
+                for block in container.iter_inner_content():
+                    check_cancel(cancel)
+                    if isinstance(block, Paragraph):
+                        append(block.text)
+                    elif isinstance(block, Table):
+                        for row in block.rows:
+                            for cell in row.cells:
+                                if cell._tc not in seen_cells:
+                                    seen_cells.add(cell._tc)
+                                    visit(cell)
 
-    @staticmethod
-    def _check_state(record: FileRecord, info: os.stat_result) -> None:
-        state = (
-            info.st_size,
-            info.st_mtime_ns,
-            info.st_dev,
-            info.st_ino,
-        )
-
-        if state != record.state or not stat.S_ISREG(info.st_mode):
-            raise FileChangedError("File changed since scanning. Scan again before extracting it.")
+            try:
+                visit(document)
+            except (AnalysisInputError, OperationCancelled):
+                raise
+            except Exception as error:
+                raise AnalysisInputError(
+                    "unreadable", "Could not traverse DOCX body content."
+                ) from error
+        check_cancel(cancel)
+        validate_record(record)
+        text = "\n".join(parts)
+        if not any(character.isalnum() for character in text):
+            issues.append(
+                Issue(
+                    record.path,
+                    "no_comparable_text",
+                    "No comparable text was extracted. "
+                    "Another extraction method may be needed; no match is inferred.",
+                )
+            )
+        return ExtractedText(record.file_id, text, tuple(issues))
