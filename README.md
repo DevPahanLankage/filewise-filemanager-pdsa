@@ -1,34 +1,30 @@
 # FileWise
 
-A Windows desktop application for the Programming Data Structures and Algorithms
-coursework. It discovers files, indexes modification timestamps in a custom AVL
-tree, and finds exact duplicate content using file size and SHA-256.
+FileWise is a Windows desktop application for the Programming Data Structures and
+Algorithms coursework: exact duplicate detection, related document/image versions,
+document comparison, and reviewed Windows Recycle Bin operations. The primary
+coursework structure is a custom AVL tree keyed by file modification timestamps.
 
-## Run on this computer
+## Run
 
-The local environment has been prepared. Open PowerShell in this project and run:
+On this prepared checkout:
 
 ```powershell
 .\.venv\Scripts\python.exe -m filewise --demo
 ```
 
-The demo creates a fresh folder under your user profile's `FileWise Samples`
-directory. Expect **6 files and 2 exact duplicate groups**, including identical
-content under different extensions. No existing files are overwritten.
+Or double-click `Run-FileWise.bat`. The demo creates six fresh files under your
+profile's `FileWise Samples` folder: two exact groups and one related document
+group. It never overwrites existing files. Run without `--demo` to choose your own
+folders. Scanning, analysis, and selection do not remove files.
 
-For normal use:
-
-```powershell
-.\.venv\Scripts\python.exe -m filewise
-```
-
-You can also double-click `Run-FileWise.bat`. Add one or more folders, set optional
-filters, and click **Scan folders**. Double-click a file row to open its containing
-folder. Checkboxes synchronize selection between the results tabs.
+For the portable Windows x64 build, extract all of `dist/FileWise-Windows.zip`
+and run `FileWise/FileWise.exe`. Keep the `_internal` folder beside the executable.
+Python is not required on the computer running that build.
 
 ## Set up another computer
 
-Install Python 3.12 or newer and Git, then run:
+Install Git and Python 3.12 on Windows 10/11, then:
 
 ```powershell
 git clone https://github.com/DevPahanLankage/filewise-filemanager-pdsa.git
@@ -39,84 +35,63 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m filewise --demo
 ```
 
-If the lock file is incompatible with your Python/platform, install the declared
-development dependencies instead: `python -m pip install -e ".[dev]"`, using the
-environment's Python executable. The lock file records the versions validated for
-this milestone on Python 3.12 / Windows.
+The lock file contains the validated Windows development/build environment.
+For a different compatible Python environment, install the declared dependencies
+using the environment's Python: `python -m pip install -e ".[dev,build]"`.
 
-## Included in v0.1
+## Implemented workflow
 
-- Multiple folder roots and recursive metadata scanning.
-- File name, absolute path, extension, size, creation time when available, and
-  modification time.
-- Protected Windows/app locations, junctions, symbolic links, `.git`, `.venv`,
-  and `__pycache__` exclusions.
-- Windows shortcuts appear as metadata but are excluded from content comparison.
-- A custom AVL tree with timestamp buckets, insertion, search, deletion, all four
-  balancing cases, and date-range queries.
-- Modification-date, extension, and size filters. Date retrieval uses the AVL
-  index before other filters are applied.
-- Exact matches across extensions using size buckets and streamed SHA-256 reads.
-- File-state validation around hashing, progress, cooperative cancellation, and
-  per-file warnings.
-- Grouped duplicate review, numeric sorting in All files, newest/tied-newest
-  labels, synchronized selection, and logical size estimates.
-- Live AVL explorer and a separate insert/search/delete/rotation demonstration.
+- Recursive multi-folder discovery with all required metadata and overlap handling.
+- Custom AVL insertion/search/deletion, timestamp buckets, rotations, live explorer,
+  and date-range retrieval before extension/size filters.
+- Streamed size/SHA-256 exact checks across readable types and extensions.
+- TXT/PDF/DOCX text similarity; static JPG/PNG and other image perceptual hashing.
+- Exact/related groups, newest and tied-newest labels, all pair-level scores and
+  thresholds, numeric/date sorting, and synchronized multi-file selection.
+- Directional document differences with added/removed/changed text, optional
+  unchanged context, and explicit partial-extraction warnings.
+- Fixed review plans, selected logical size, acknowledgment, explicit confirmation,
+  local Windows recycling, and per-file outcome receipts.
+- Revalidation, writer exclusion during moves, a permanent-delete veto, partial
+  failure/cancellation handling, and catalog/AVL/group refresh after confirmed moves.
+- Background scan/comparison/recycle work and cooperative shutdown/cancellation.
+- Portable executable build and packaged startup smoke check.
 
-## Remaining proposal work
+Read [the user guide](docs/USER_GUIDE.md) for the exact steps, [proposal verification](docs/REQUIREMENTS_VERIFICATION.md)
+for coverage and evidence, [the team handoff](docs/TEAM_HANDOFF.md) for ownership,
+and [the analysis API guide](docs/PHASE_2.md) for algorithms and limits.
+`FileWise_ PDSA Proposal.pdf` remains the source of requirements.
 
-The Phase 2 backend now includes TXT/PDF/DOCX extraction, text similarity, static
-image perceptual hashing, related-version groups with pair-level evidence, and
-directional document differences. Scans and filters run exact and related analysis
-through one cancellable background service. The current desktop still displays
-exact groups; related results are available to Phase 3 in the same job result.
-
-Related-file and comparison screens, confirmed Windows Recycle Bin operations,
-and packaged distribution remain in Phase 3. There is no delete or recycle
-operation in this release. See [the Phase 2 API guide](docs/PHASE_2.md).
-
-Try the backend independently of the desktop:
+## Verify and build
 
 ```powershell
-.\.venv\Scripts\python.exe -m filewise --analysis-demo
-```
-
-Expect 6 files, 2 exact groups, one related document group, and an added line in
-the comparison between the original notes and v2. The demo writes fresh sample
-files only, and returns a nonzero exit code if analysis is incomplete.
-
-See [the team handoff](docs/TEAM_HANDOFF.md) for ownership, interfaces, acceptance
-checks, and the next tasks. The original PDF remains the requirements source.
-
-## Checks
-
-```powershell
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m filewise --self-check
+.\.venv\Scripts\python.exe -m filewise --analysis-demo
 .\.venv\Scripts\python.exe -m filewise --avl-demo
+powershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1
 ```
 
-Desktop tests use Qt's offscreen platform and disposable temporary files. They do
-not open your documents or remove your real files.
+Normal tests use disposable fixtures and a test-only move adapter. A separate,
+explicit opt-in native recycling test is documented in the verification guide.
+GitHub Actions runs checks, builds/smoke-tests the executable, and uploads the
+portable archive as `FileWise-Windows`.
 
-## Policies and limitations
+## Scope and limits
 
-- Catalogs are in memory and refreshed by rescanning. Filters reuse the metadata
-  snapshot and rerun exact and related analysis; they do not discover newly created files.
-- Filters define the comparison scope. A group is shown only when at least two
-  files in that scope match. The AVL explorer retains the whole scan's index.
-- Dates refer to modification time. Start and end dates include the whole local
-  calendar day, represented internally as `[start midnight, next midnight)`.
-- Times are integer nanoseconds internally. Creation time is unavailable on
-  platforms/filesystems that do not expose it; it is not guessed from Unix ctime.
-- Size controls use binary MB (1,048,576 bytes). Zero maximum means unlimited.
-- Recommendations reflect modification timestamps, not content quality.
-- Estimates are logical file sizes. Hard links, compression, allocation, and
-  Recycle Bin retention mean they are not guaranteed recovered physical space.
-- AppData is excluded by default. Choose ordinary document folders for scanning.
-- Scanning and matching read files; normal OS access-time behavior may apply.
-- Cancellation is cooperative between entries/read chunks. A blocked filesystem
-  read may take time to return; the window waits for its worker before closing.
-- The GUI materializes records in Qt widgets. Very large collections need measured
-  performance work and potentially model-based/virtualized views in a later step.
+Results are in memory. Rescan to discover later changes or restored files. Similarity
+scores are heuristics; newest modification time is advisory. Recycling requires a
+local fixed drive and an available Windows Recycle Bin. Network/removable locations,
+protected folders, links, and files open for writing are refused for recycling.
+Files move only after review/confirmation; no permanent-delete fallback is offered.
+Recycling does not immediately reclaim disk space, and estimates are logical bytes.
+
+TXT coverage is UTF-8 or BOM-marked UTF-16. PDF text layers and DOCX body paragraphs/
+tables are compared; original formatting, headers/footers, tracked revisions,
+embedded content, and image-only PDF text are outside extraction coverage. Warnings
+and completeness flags identify unsupported, stale, unreadable, or bounded-out
+comparisons. OCR, audio/video similarity, saved history, and automatic cleanup
+are outside the proposal's initial scope. See the guides for resource limits.

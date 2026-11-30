@@ -124,5 +124,6 @@ decompression allocation. Large-directory UI virtualization remains Phase 3 work
 `tests/test_phase2.py` covers the review regressions, extraction coverage,
 directional differences, budgets, cancellation, stale inputs, recommendations,
 cross-format matching, Unicode, and image variants. Existing exact/AVL/desktop
-tests continue to run. Phase 3 still owns related/comparison screens, selected-file
-review, confirmed recycling, and distribution.
+tests continue to run. Related/comparison screens, selected-file review, confirmed
+recycling, and portable distribution are now implemented. See USER_GUIDE.md and
+REQUIREMENTS_VERIFICATION.md for the completed application workflow.

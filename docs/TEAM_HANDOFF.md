@@ -4,7 +4,9 @@
 
 Phase 1 foundation and the first shared milestone are implemented: select folders,
 scan metadata, index files in an AVL tree, identify exact copies, and display them.
-Phase 2 backend analysis is also implemented; see [the API guide](PHASE_2.md).
+Phase 2 backend analysis and Phase 3 review/comparison/recycling screens are
+implemented. See [the API guide](PHASE_2.md), [user guide](USER_GUIDE.md), and
+[proposal verification](REQUIREMENTS_VERIFICATION.md).
 The code is local desktop Python/PySide6; no server, login, or database is required.
 Confirm the language and submission rules against the full coursework brief.
 
@@ -14,7 +16,7 @@ Confirm the language and submission rules against the full coursework brief.
 | --- | --- | --- |
 | Pahan / Phase 1 | `contracts`, `core/scanning`, `core/indexing`, scanning UI and worker infrastructure | Run the demo, study AVL operations, verify the coursework rubric and scanning policies. |
 | Teammate 2 / Phase 2 | `core/analysis` | Backend complete with documented coverage and limits; maintain the analysis contracts and regression tests. |
-| Teammate 3 / Phase 3 | Results/comparison UI, application coordination, future recycling service and distribution | Extend the existing review UI; connect comparison outputs, then implement reviewed and confirmed recycling. |
+| Teammate 3 / Phase 3 | Results/comparison UI, application coordination, recycling and distribution | Complete; maintain the portable build, workflow tests, and review/confirmation behavior. |
 
 The exact-match baseline is already implemented. Teammate 2 should extend it rather
 than create a second scanner or competing duplicate pipeline. The initial results
@@ -80,18 +82,22 @@ normal per-record insertion. Demonstrate this with the AVL explorer and:
 
 Coverage, encodings, method versions, thresholds, grouping semantics, and bounded
 resource policies are documented in [PHASE_2.md](PHASE_2.md). The worker already
-runs combined analysis. Phase 3 must display issues, incomplete-result flags,
+runs combined analysis. The UI displays issues, incomplete-result flags,
 pair-level evidence, and timestamp ties. Never present a related group as proof
 that every pair exceeds the threshold or as an exact-content match. Audio/video
 similarity remains future scope; exact matching already handles their bytes.
 
-## Before adding recycling
+## Recycling handoff
 
-Add a separate reviewed-plan contract and a Windows adapter. Revalidate selected
-file state and reconcile per-file outcomes. Only confirmed successes call catalog
-removal; recompute affected groups. Fail without permanently deleting files when
-recycling is unavailable. Test real recycling only with disposable fixtures.
-Explain that recycling does not immediately reclaim disk space.
+`RecycleService.prepare` issues a fixed, deduplicated `RecyclePlan` from catalog
+IDs. The review dialog requires acknowledgment and confirmation. `execute` is
+single-use and requires `confirmed=True`. It revalidates each file, uses the
+Windows recycle-only adapter, and returns per-file `RecycleOutcome` records.
+`RecycleJob` removes only confirmed successes through the catalog/AVL service,
+recomputes the applied query's groups, and preserves receipts if refresh is
+cancelled or fails. Indeterminate outcomes require rescanning. The Windows adapter
+refuses protected/linked/non-fixed-drive paths and denies writers while moving a
+file. No permanent-delete fallback or bin-emptying operation exists.
 
 ## Working together
 

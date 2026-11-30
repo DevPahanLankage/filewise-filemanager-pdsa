@@ -225,3 +225,33 @@ class DocumentDiff:
     blocks: tuple[DiffBlock, ...]
     issues: tuple[Issue, ...] = ()
     complete: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class RecyclePlan:
+    plan_id: str
+    scan_id: str
+    catalog_revision: int
+    records: tuple[FileRecord, ...]
+
+    @property
+    def selected_bytes(self) -> int:
+        return sum(record.size_bytes for record in self.records)
+
+
+@dataclass(frozen=True, slots=True)
+class RecycleOutcome:
+    file_id: str
+    path: Path
+    status: Literal["recycled", "failed", "stale", "unsupported", "cancelled", "indeterminate"]
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecycleResult:
+    plan_id: str
+    outcomes: tuple[RecycleOutcome, ...]
+
+    @property
+    def recycled_ids(self) -> tuple[str, ...]:
+        return tuple(item.file_id for item in self.outcomes if item.status == "recycled")
