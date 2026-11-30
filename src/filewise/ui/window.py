@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDateEdit,
+    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
@@ -37,7 +38,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from filewise.application.workers import ComparisonJob, JobResult, ScanJob
+from filewise.application.workers import (
+    ComparisonJob,
+    JobResult,
+    RecyclingJob,
+    ScanJob,
+)
 from filewise.contracts.models import (
     DocumentDiff,
     FileQuery,
@@ -49,6 +55,8 @@ from filewise.contracts.models import (
 from filewise.core.analysis.extraction import TextExtractionService
 from filewise.core.indexing.avl import AVLNode
 from filewise.core.indexing.demo import operation_demo
+from filewise.core.recycling.plan import RecyclingPlan
+from filewise.core.recycling.service import RecyclingResult
 from filewise.core.scanning.scanner import ScanService
 from filewise.demo import create_demo_folder
 from filewise.ui.theme import STYLESHEET
@@ -99,6 +107,8 @@ class MainWindow(QMainWindow):
         self.result: JobResult | None = None
         self._job: ScanJob | None = None
         self._comparison_job: ComparisonJob | None = None
+        self._recycling_job: RecyclingJob | None = None
+        self._last_recycling_result: RecyclingResult | None = None
         self._selected: set[str] = set()
         self._file_items: dict[str, list[QTreeWidgetItem]] = {}
         self._syncing = False
@@ -380,11 +390,16 @@ class MainWindow(QMainWindow):
         self.status_text = label("Ready when you are.", "hint")
         self.status_text.setWordWrap(True)
         self.selection_text = label("0 selected · 0 B", "hint")
+        self.recycle_button = QPushButton("Recycle selected")
+        self.recycle_button.clicked.connect(self._review_recycling)
+        self.recycle_button.setEnabled(False)
+
         self.clear_button = QPushButton("Clear selection")
         self.clear_button.setObjectName("subtle")
         self.clear_button.clicked.connect(self._clear_selection)
         footer.addWidget(self.status_text, 1)
         footer.addWidget(self.selection_text)
+        footer.addWidget(self.recycle_button)
         footer.addWidget(self.clear_button)
         layout.addLayout(footer)
         self.progress_bar = QProgressBar()
@@ -759,8 +774,13 @@ class MainWindow(QMainWindow):
             job.deleteLater()
 
         self.progress_bar.hide()
-        self._update_compare_button()
+        result = self._last_recycling_result
+
+        if result is not None and result.recycled_count > 0:
+            self._clear_selection()
+
         self._update_controls()
+        self._update_selection_text()
 
         if self._close_when_done:
             QTimer.singleShot(0, self.close)
@@ -775,9 +795,17 @@ class MainWindow(QMainWindow):
             self._comparison_job.cancel_event.set()
             self.cancel_button.setEnabled(False)
             self.status_text.setText("Stopping comparison safely…")
-
+        elif self._recycling_job:
+            self._recycling_job.cancel_event.set()
+            self.cancel_button.setEnabled(False)
+            self.status_text.setText("Stopping recycling safely…")
+    
     def _update_controls(self) -> None:
-        busy = self._job is not None or self._comparison_job is not None
+        busy = (
+            self._job is not None
+            or self._comparison_job is not None
+            or self._recycling_job is not None
+        )
         for widget in (
             self.add_button,
             self.remove_button,
@@ -791,6 +819,7 @@ class MainWindow(QMainWindow):
         self.apply_button.setEnabled(not busy and self.result is not None)
         self.cancel_button.setVisible(busy)
         self.cancel_button.setEnabled(busy)
+        self.recycle_button.setEnabled(bool(self._selected) and not busy)
 
     def _record_item(self, record: FileRecord, parent, recommendation: str = "") -> FileItem:
         item = FileItem(
@@ -1077,11 +1106,302 @@ class MainWindow(QMainWindow):
         self._syncing = False
         self._update_selection_text()
 
+    
+    @Slot()
+    def _review_recycling(self) -> None:
+        if self.result is None or not self._selected:
+            return
+
+        catalog = self.result.scan.catalog
+
+        try:
+            records = tuple(
+                catalog.get(file_id)
+                for file_id in sorted(self._selected)
+            )
+            plan = RecyclingPlan.create(
+                catalog.scan_id,
+                catalog.revision,
+                records,
+            )
+        except (KeyError, ValueError) as error:
+            QMessageBox.warning(
+                self,
+                "Recycling review unavailable",
+                f"Your selection needs to be reviewed again.\n\n{error}",
+            )
+            return
+        
+        total_size = sum(record.size_bytes for record in records)
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Review files before recycling")
+        dialog.setMinimumSize(520, 420)
+        dialog.setModal(True)
+
+        dialog.setStyleSheet("""
+            QDialog {
+                background-color: #f4f6f8;
+                color: #253447;
+            }
+            QDialog QLabel {
+                color: #253447;
+                background-color: transparent;
+            }
+            QDialog QScrollArea {
+                background-color: #ffffff;
+                border: 1px solid #e0e5eb;
+                border-radius: 6px;
+            }
+            QDialog QScrollArea QWidget {
+                background-color: #ffffff;
+            }
+        """)
+
+        layout = QVBoxLayout(dialog)
+
+        heading = QLabel(f"Review {len(records)} selected file(s)")
+        heading.setStyleSheet("font-size: 18px; font-weight: bold;")
+        layout.addWidget(heading)
+
+        summary = QLabel(
+            f"Total size: {format_size(total_size)}\n"
+            "The files will be moved to the Windows Recycle Bin."
+        )
+        summary.setWordWrap(True)
+        layout.addWidget(summary)
+
+        file_list = QScrollArea()
+        file_list.setWidgetResizable(True)
+
+        file_container = QWidget()
+        file_layout = QVBoxLayout(file_container)
+
+        for record in records:
+            item = QLabel(
+                f"{record.name} — {format_size(record.size_bytes)}"
+            )
+            item.setWordWrap(True)
+            file_layout.addWidget(item)
+
+        file_layout.addStretch()
+
+        file_list.setWidget(file_container)
+        layout.addWidget(file_list)
+
+        buttons = QHBoxLayout()
+
+        cancel_button = QPushButton("Cancel")
+        confirm_button = QPushButton("Move to Recycle Bin")
+
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(confirm_button)
+        layout.addLayout(buttons)
+
+        cancel_button.clicked.connect(dialog.reject)
+        confirm_button.clicked.connect(dialog.accept)
+        cancel_button.setDefault(True)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        
+        self._recycling_job = RecyclingJob(
+            plan,
+            catalog,
+            policy=self.scanner.policy,
+            parent=self,
+        )
+
+        self._recycling_job.completed.connect(
+            self._on_recycling_completed
+        )
+        self._recycling_job.cancelled.connect(
+            self._on_recycling_cancelled
+        )        
+        self._recycling_job.failed.connect(
+            self._on_recycling_failed
+        )
+        self._recycling_job.finished.connect(
+            self._on_recycling_finished
+        )
+
+        self.status_pill.setText("Recycling files…")
+        self.status_text.setText(
+            "Moving reviewed files to the Windows Recycle Bin…"
+        )
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.show()
+
+        self._update_controls()
+        self._recycling_job.start()
+
+
+    
+    @Slot(object)
+    def _show_recycling_message(
+        self,
+        title: str,
+        heading_text: str,
+        details: str,
+    ) -> None:
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        dialog.setMinimumSize(520, 420)
+        dialog.setModal(True)
+
+        dialog.setStyleSheet("""
+            QDialog {
+                background-color: #f4f6f8;
+                color: #253447;
+            }
+            QDialog QLabel {
+                color: #253447;
+                background-color: transparent;
+            }
+            QDialog QScrollArea {
+                background-color: #ffffff;
+                border: 1px solid #e0e5eb;
+                border-radius: 6px;
+            }
+            QDialog QScrollArea QWidget {
+                background-color: #ffffff;
+            }
+        """)
+
+        layout = QVBoxLayout(dialog)
+
+        heading = QLabel(heading_text)
+        heading.setStyleSheet(
+            "font-size: 18px; font-weight: bold;"
+        )
+        layout.addWidget(heading)
+
+        details_label = QLabel(details)
+        details_label.setWordWrap(True)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.addWidget(details_label)
+        content_layout.addStretch()
+
+        scroll.setWidget(content)
+        layout.addWidget(scroll)
+
+        close_button = QPushButton("Close")
+        close_button.clicked.connect(dialog.accept)
+        layout.addWidget(close_button)
+
+        dialog.exec()
+    def _on_recycling_completed(self, result: RecyclingResult) -> None:
+        self._last_recycling_result = result
+
+        self.status_pill.setText("Recycling complete")
+        self.status_text.setText(
+            f"{result.recycled_count} recycled · "
+            f"{result.failed_count} failed"
+        )
+
+        details = "\n".join(
+            f"{outcome.status.value.upper()}: "
+            f"{outcome.path.name} — {outcome.message}"
+            for outcome in result.outcomes
+        )
+
+        self._show_recycling_message(
+            "Recycling results",
+            "Recycling operation completed",
+            (
+                f"Successfully recycled: {result.recycled_count}\n"
+                f"Failed: {result.failed_count}\n\n"
+                f"{details}"
+            ),
+        )
+    
+    @Slot(object)
+    def _on_recycling_cancelled(self, result: RecyclingResult) -> None:
+        self._last_recycling_result = result
+
+        self.status_pill.setText("Recycling cancelled")
+        self.status_text.setText(
+            f"Cancelled · {result.recycled_count} recycled · "
+            f"{result.failed_count} failed · "
+            f"{result.cancelled_count} not attempted"
+        )
+
+        details = "\n".join(
+            f"{outcome.status.value.upper()}: "
+            f"{outcome.path.name} — {outcome.message}"
+            for outcome in result.outcomes
+        )
+
+        self._show_recycling_message(
+            "Recycling cancelled",
+            "Recycling operation cancelled",
+            (
+                f"Successfully recycled: {result.recycled_count}\n"
+                f"Failed: {result.failed_count}\n"
+                f"Not attempted: {result.cancelled_count}\n\n"
+                f"{details}"
+            ),
+        )
+
+    
+    @Slot(str)
+    def _on_recycling_failed(self, message: str) -> None:
+        self._last_recycling_result = None
+
+        self.status_pill.setText("Recycling failed")
+        self.status_text.setText(
+            "The recycling operation could not be completed. "
+            "Check the error message."
+        )
+
+        self._show_recycling_message(
+            "Recycling failed",
+            "Recycling operation could not be completed",
+            message,
+        )
+
+    
+    @Slot()
+    def _on_recycling_finished(self) -> None:
+        job = self._recycling_job
+        self._recycling_job = None
+
+        if job:
+            job.deleteLater()
+
+        self.progress_bar.hide()
+        self._update_controls()
+        self._update_selection_text()
+
+        result = self._last_recycling_result
+        self._last_recycling_result = None
+
+        if self._close_when_done:
+            QTimer.singleShot(0, self.close)
+            return
+
+        if result is not None and result.recycled_count > 0:
+            self._start_job(None)
+
+
+
+
     def _update_selection_text(self) -> None:
         size = 0
         if self.result:
             size = sum(self.result.scan.catalog.get(key).size_bytes for key in self._selected)
         self.selection_text.setText(f"{len(self._selected):,} selected · {format_size(size)}")
+        busy = (
+            self._job is not None
+            or self._comparison_job is not None
+            or self._recycling_job is not None
+        )
+        self.recycle_button.setEnabled(bool(self._selected) and not busy)
         self.selection_text.setToolTip(
             "Logical size of unique selected files. No files are removed."
         )
@@ -1095,17 +1415,24 @@ class MainWindow(QMainWindow):
             )
 
     def closeEvent(self, event) -> None:
-        if self._job is not None or self._comparison_job is not None:
+        if (
+            self._job is not None
+            or self._comparison_job is not None
+            or self._recycling_job is not None
+        ):
             self._close_when_done = True
-            if self._job is not None:
-                self.cancel_job()
-                if self._comparison_job is not None:
-                    self._comparison_job.cancel_event.set()
-                    self.status_text.setText("Stopping comparison safely…")
-                
-                event.ignore()
-                return
-            event.accept()
+            self.cancel_job()
+
+            if self._comparison_job is not None:
+                self._comparison_job.cancel_event.set()
+
+            if self._recycling_job is not None:
+                self._recycling_job.cancel_event.set()
+
+            event.ignore()
+            return
+
+        event.accept()
 
 
 def run_app(demo: bool = False, folders: tuple[Path, ...] = ()) -> int:
