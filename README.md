@@ -65,11 +65,25 @@ this milestone on Python 3.12 / Windows.
 
 ## Remaining proposal work
 
-This is the Phase 1 foundation plus an integrated exact-match baseline. It is not
-the complete final proposal. Text similarity, PDF/DOCX extraction, JPG/PNG
-perceptual similarity, related-version groups, document differences, confirmed
-Windows Recycle Bin operations, and packaged distribution remain in Phases 2–3.
-The app has no delete or recycle operation in this release.
+The Phase 2 backend now includes TXT/PDF/DOCX extraction, text similarity, static
+image perceptual hashing, related-version groups with pair-level evidence, and
+directional document differences. Scans and filters run exact and related analysis
+through one cancellable background service. The current desktop still displays
+exact groups; related results are available to Phase 3 in the same job result.
+
+Related-file and comparison screens, confirmed Windows Recycle Bin operations,
+and packaged distribution remain in Phase 3. There is no delete or recycle
+operation in this release. See [the Phase 2 API guide](docs/PHASE_2.md).
+
+Try the backend independently of the desktop:
+
+```powershell
+.\.venv\Scripts\python.exe -m filewise --analysis-demo
+```
+
+Expect 6 files, 2 exact groups, one related document group, and an added line in
+the comparison between the original notes and v2. The demo writes fresh sample
+files only, and returns a nonzero exit code if analysis is incomplete.
 
 See [the team handoff](docs/TEAM_HANDOFF.md) for ownership, interfaces, acceptance
 checks, and the next tasks. The original PDF remains the requirements source.
@@ -89,7 +103,7 @@ not open your documents or remove your real files.
 ## Policies and limitations
 
 - Catalogs are in memory and refreshed by rescanning. Filters reuse the metadata
-  snapshot and rerun exact analysis; they do not discover newly created files.
+  snapshot and rerun exact and related analysis; they do not discover newly created files.
 - Filters define the comparison scope. A group is shown only when at least two
   files in that scope match. The AVL explorer retains the whole scan's index.
 - Dates refer to modification time. Start and end dates include the whole local

@@ -27,6 +27,7 @@ def test_desktop_real_scan_filter_selection_sync_and_avl(qapp, tmp_path):
     wait_for(qapp, lambda: window._job is None)
     try:
         assert window.result is not None
+        assert window.result.analysis.related_groups
         assert window.files_tree.topLevelItemCount() == 6
         assert window.duplicates_tree.topLevelItemCount() == 2
         assert window.avl_tree.topLevelItemCount() == 1

@@ -325,8 +325,8 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.progress_bar)
         layout.addWidget(
             label(
-                "This version only reads files. Similarity, document comparison, and recycling "
-                "are planned for the next phases.",
+                "Files are read only. This screen shows exact copies; "
+                "related-file and comparison views are coming next.",
                 "hint",
                 True,
             )
@@ -673,8 +673,7 @@ class MainWindow(QMainWindow):
         self.duplicate_stack.setCurrentIndex(1 if result.analysis.exact_groups else 0)
         self.empty_title.setText("No exact duplicates in this selection.")
         self.empty_note.setText(
-            "Review All files or change the filters. "
-            "Similar versions are not detected in this release."
+            "Review All files or change the filters. This view shows exact copies only."
         )
         values = (
             f"{len(result.scan.catalog):,}",

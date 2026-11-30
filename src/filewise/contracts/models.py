@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 
 def path_key(path: Path) -> str:
@@ -109,13 +111,117 @@ class ExactGroup:
 
 
 @dataclass(frozen=True, slots=True)
+class AnalysisOptions:
+    text_threshold: float = 0.35
+    image_threshold: float = 0.90
+    max_source_bytes: int = 64 * 1024 * 1024
+    max_text_characters: int = 1_000_000
+    max_total_text_characters: int = 16_000_000
+    max_pair_comparisons: int = 250_000
+    max_diff_lines: int = 10_000
+
+    def __post_init__(self) -> None:
+        for threshold in (self.text_threshold, self.image_threshold):
+            if not math.isfinite(threshold) or not 0 < threshold <= 1:
+                raise ValueError("Similarity thresholds must be finite values in (0, 1].")
+        for limit in (
+            self.max_source_bytes,
+            self.max_text_characters,
+            self.max_total_text_characters,
+            self.max_pair_comparisons,
+            self.max_diff_lines,
+        ):
+            if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+                raise ValueError("Analysis limits must be positive integers.")
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisResult:
     scan_id: str
     catalog_revision: int
     exact_groups: tuple[ExactGroup, ...]
     issues: tuple[Issue, ...]
     files_hashed: int
+    related_groups: tuple[RelatedGroup, ...] = ()
+    related_complete: bool = True
+    analysis_options: AnalysisOptions | None = None
 
 
 class OperationCancelled(Exception):
     """Cooperative cancellation: discard this job, preserving previous results."""
+
+
+@dataclass(frozen=True, slots=True)
+class SimilarityMatch:
+    left_file_id: str
+    right_file_id: str
+    score: float
+    method: str
+    threshold: float
+
+    @property
+    def qualifies(self) -> bool:
+        return self.score >= self.threshold
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedGroup:
+    group_id: str
+    similarity_type: str
+    members: tuple[FileRecord, ...]
+    average_similarity: float
+    matches: tuple[SimilarityMatch, ...] = ()
+
+    @property
+    def recommended_file_id(self) -> str:
+        return self.members[0].file_id
+
+    @property
+    def newest_file_ids(self) -> tuple[str, ...]:
+        return tuple(
+            r.file_id for r in self.members if r.modified_ns == self.members[0].modified_ns
+        )
+
+    @property
+    def average_link_similarity(self) -> float:
+        qualifying = [match.score for match in self.matches if match.qualifies]
+        return sum(qualifying) / len(qualifying) if qualifying else 0.0
+
+    @property
+    def has_indirect_matches(self) -> bool:
+        return any(not match.qualifies for match in self.matches)
+
+
+@dataclass(frozen=True, slots=True)
+class RelatedAnalysisResult:
+    scan_id: str
+    catalog_revision: int
+    related_groups: tuple[RelatedGroup, ...]
+    issues: tuple[Issue, ...]
+    options: AnalysisOptions = field(default_factory=AnalysisOptions)
+    complete: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedText:
+    file_id: str
+    text: str
+    issues: tuple[Issue, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class DiffBlock:
+    kind: Literal["equal", "added", "removed", "changed"]
+    left_start: int  # Zero-based line offsets; line endings are preserved.
+    right_start: int
+    left_lines: tuple[str, ...]
+    right_lines: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DocumentDiff:
+    left_file_id: str
+    right_file_id: str
+    blocks: tuple[DiffBlock, ...]
+    issues: tuple[Issue, ...] = ()
+    complete: bool = True

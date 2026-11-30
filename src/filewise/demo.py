@@ -29,3 +29,36 @@ def create_demo_folder(base: Path | None = None) -> Path:
         modified = now - (len(files) - position) * 86_400_000_000_000
         os.utime(path, ns=(modified, modified))
     return root
+
+
+def run_analysis_demo() -> int:
+    """Exercise the real Phase 2 APIs on newly generated disposable examples."""
+    from filewise.contracts.models import ScanOptions
+    from filewise.core.analysis.comparison import ComparisonService
+    from filewise.core.analysis.service import AnalysisService
+    from filewise.core.scanning.scanner import ScanService
+
+    root = create_demo_folder()
+    snapshot = ScanService().scan(ScanOptions((root,))).catalog.snapshot()
+    result = AnalysisService().analyze(snapshot)
+    print(f"Demo folder: {root}")
+    print(
+        f"Files: {len(snapshot.records)} | Exact groups: {len(result.exact_groups)} "
+        f"| Related groups: {len(result.related_groups)}"
+    )
+    for group in result.related_groups:
+        print(f"\n{group.similarity_type}: " + ", ".join(record.name for record in group.members))
+        print(
+            f"Average over all pairs: {group.average_similarity:.1%}; "
+            f"indirect relationships: {group.has_indirect_matches}"
+        )
+    records = {record.name: record for record in snapshot.records}
+    diff = ComparisonService().compare(
+        records["project-notes.txt"], records["project-notes-v2.txt"]
+    )
+    print("\nDocument changes (original -> v2):")
+    for block in diff.blocks:
+        if block.kind != "equal":
+            print(f"  {block.kind}: {''.join(block.right_lines or block.left_lines).strip()}")
+    print(f"\nWarnings: {len(result.issues) + len(diff.issues)}")
+    return 0 if result.related_complete and diff.complete else 1
