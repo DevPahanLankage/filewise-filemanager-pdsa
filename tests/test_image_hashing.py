@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -10,9 +9,7 @@ from filewise.core.scanning.scanner import ScanService
 
 
 def scan(root: Path):
-    return ScanService(ScanPolicy(protected_roots=())).scan(
-        ScanOptions((root,))
-    ).catalog
+    return ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((root,))).catalog
 
 
 def create_test_image(path: Path):

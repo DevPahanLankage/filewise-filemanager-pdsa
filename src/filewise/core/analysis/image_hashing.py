@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import math
@@ -20,9 +19,7 @@ class ImageChangedError(OSError):
 class ImageHashingService:
     """Generate perceptual hashes and compare images."""
 
-    SUPPORTED_EXTENSIONS = frozenset(
-        {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".webp"}
-    )
+    SUPPORTED_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".webp"})
 
     HASH_SIZE = 8
     IMAGE_SIZE = 32
@@ -31,9 +28,7 @@ class ImageHashingService:
         """Generate a 64-bit perceptual hash for an image file."""
 
         if record.extension not in self.SUPPORTED_EXTENSIONS:
-            raise ValueError(
-                f"Unsupported image type: {record.extension}"
-            )
+            raise ValueError(f"Unsupported image type: {record.extension}")
 
         if not record.comparison_allowed:
             raise ValueError("This file cannot be compared.")
@@ -90,9 +85,7 @@ class ImageHashingService:
 
         for row in range(self.HASH_SIZE):
             for column in range(self.HASH_SIZE):
-                bits = (bits << 1) | (
-                    coefficients[row][column] > median
-                )
+                bits = (bits << 1) | (coefficients[row][column] > median)
 
         return f"{bits:016x}"
 
@@ -126,11 +119,7 @@ class ImageHashingService:
                     for x in range(size):
                         pixel = pixels[y * size + x]
 
-                        total += (
-                            pixel
-                            * cosine[vertical][y]
-                            * cosine[horizontal][x]
-                        )
+                        total += pixel * cosine[vertical][y] * cosine[horizontal][x]
 
                 row.append(total)
 
@@ -143,11 +132,7 @@ class ImageHashingService:
         ordered = sorted(values)
         middle = len(ordered) // 2
 
-        return (
-            ordered[middle]
-            if len(ordered) % 2
-            else (ordered[middle - 1] + ordered[middle]) / 2
-        )
+        return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
     @staticmethod
     def similarity(hash_a: str, hash_b: str) -> float:
@@ -156,8 +141,7 @@ class ImageHashingService:
         if (
             len(hash_a) != 16
             or len(hash_b) != 16
-            or any(character not in "0123456789abcdefABCDEF"
-                   for character in hash_a + hash_b)
+            or any(character not in "0123456789abcdefABCDEF" for character in hash_a + hash_b)
         ):
             raise ValueError("Both hashes must be 64-bit hexadecimal strings.")
 
@@ -178,6 +162,4 @@ class ImageHashingService:
         )
 
         if state != record.state or not stat.S_ISREG(info.st_mode):
-            raise ImageChangedError(
-                "File changed since scanning. Scan again before hashing."
-            )
+            raise ImageChangedError("File changed since scanning. Scan again before hashing.")

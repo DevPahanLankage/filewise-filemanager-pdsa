@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import math
@@ -41,10 +40,7 @@ class TextSimilarityService:
             for word, frequency in frequencies.items():
                 tf = frequency / total_words
 
-                idf = math.log(
-                    (document_count + 1)
-                    / (document_frequency[word] + 1)
-                ) + 1
+                idf = math.log((document_count + 1) / (document_frequency[word] + 1)) + 1
 
                 vector[word] = tf * idf
 
@@ -63,18 +59,11 @@ class TextSimilarityService:
 
         common_words = vector_a.keys() & vector_b.keys()
 
-        dot_product = sum(
-            vector_a[word] * vector_b[word]
-            for word in common_words
-        )
+        dot_product = sum(vector_a[word] * vector_b[word] for word in common_words)
 
-        magnitude_a = math.sqrt(
-            sum(value * value for value in vector_a.values())
-        )
+        magnitude_a = math.sqrt(sum(value * value for value in vector_a.values()))
 
-        magnitude_b = math.sqrt(
-            sum(value * value for value in vector_b.values())
-        )
+        magnitude_b = math.sqrt(sum(value * value for value in vector_b.values()))
 
         if magnitude_a == 0 or magnitude_b == 0:
             return 0.0

@@ -1,4 +1,3 @@
-
 import pytest
 
 from filewise.core.analysis.similarity import TextSimilarityService
@@ -15,19 +14,14 @@ def test_identical_documents_have_similarity_one():
 def test_similar_documents_score_higher_than_unrelated_documents():
     service = TextSimilarityService()
 
-    document_a = (
-        "Python is a popular programming language "
-        "used to build software applications."
-    )
+    document_a = "Python is a popular programming language used to build software applications."
 
     similar_document = (
-        "Python is a popular programming language "
-        "for building software applications."
+        "Python is a popular programming language for building software applications."
     )
 
     unrelated_document = (
-        "The tropical climate brings heavy rainfall "
-        "to the island during monsoon season."
+        "The tropical climate brings heavy rainfall to the island during monsoon season."
     )
 
     similar_score = service.compare(document_a, similar_document)
@@ -52,6 +46,7 @@ def test_similarity_score_is_between_zero_and_one():
     )
 
     assert 0.0 <= score <= 1.0
+
 
 def test_similarity_is_case_insensitive():
     service = TextSimilarityService()
@@ -82,9 +77,7 @@ def test_similarity_is_symmetric():
     a = "Python software development"
     b = "Java application development"
 
-    assert service.compare(a, b) == pytest.approx(
-        service.compare(b, a)
-    )
+    assert service.compare(a, b) == pytest.approx(service.compare(b, a))
 
 
 def test_unicode_text_is_supported():

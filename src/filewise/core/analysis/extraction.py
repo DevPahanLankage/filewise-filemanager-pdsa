@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -27,9 +26,7 @@ class TextExtractionService:
 
     def extract(self, record: FileRecord) -> str:
         if record.extension not in self.SUPPORTED_EXTENSIONS:
-            raise UnsupportedFileTypeError(
-                f"Unsupported file type: {record.extension}"
-            )
+            raise UnsupportedFileTypeError(f"Unsupported file type: {record.extension}")
 
         if not record.comparison_allowed:
             raise UnsupportedFileTypeError("This file cannot be compared.")
@@ -73,15 +70,11 @@ class TextExtractionService:
         if record.extension == ".docx":
             try:
                 document = Document(BytesIO(content))
-                return "\n".join(
-                    paragraph.text for paragraph in document.paragraphs
-                )
+                return "\n".join(paragraph.text for paragraph in document.paragraphs)
             except Exception as error:
                 raise ValueError("Could not extract text from DOCX.") from error
 
-        raise UnsupportedFileTypeError(
-            f"Unsupported file type: {record.extension}"
-        )
+        raise UnsupportedFileTypeError(f"Unsupported file type: {record.extension}")
 
     @staticmethod
     def _check_state(record: FileRecord, info: os.stat_result) -> None:
@@ -93,6 +86,4 @@ class TextExtractionService:
         )
 
         if state != record.state or not stat.S_ISREG(info.st_mode):
-            raise FileChangedError(
-                "File changed since scanning. Scan again before extracting it."
-            )
+            raise FileChangedError("File changed since scanning. Scan again before extracting it.")
