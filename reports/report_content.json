@@ -1,0 +1,294 @@
+{
+  "title": "FileWise",
+  "subtitle": "Implementation, Bug Review & Team Contribution Report",
+  "date": "30 November 2026",
+  "audited_commit": "f62f45c",
+  "version": "1.0.0",
+  "pages": [
+    {
+      "title": "A practical tool, built in three phases",
+      "cover": true,
+      "blocks": [
+        {"type": "p", "text": "Intelligent Duplicate File Detection and Version Management System"},
+        {"type": "p", "text": "Programming Data Structures and Algorithms<br/>HNDSE 26.1P · School of Computing and Engineering<br/>National Institute of Business Management, Colombo-7"},
+        {"type": "table", "widths": [1, 1.7, 1.3], "headers": ["Phase lead", "Name in the proposal", "Student number"], "rows": [["Pahan · Phase 1", "Pahan Lankage", "COHNDSE261P-10"], ["Binuka · Phase 2", "U.A.B.J. Gunasekara", "COHNDSE261P-08"], ["Nleesha · Phase 3", "K.D.N. Gunarathne", "COHNDSE261P-12"]]},
+        {"type": "callout", "text": "The original workflow is implemented and the checked paths pass. The final audit found two date-handling defects; both were corrected and covered by regression tests."},
+        {"type": "p", "text": "This report explains what the tool does, how the three phases fit together, what each person contributed, how the result compares with the proposal, and what the verification actually proves."},
+        {"type": "small", "text": "Version 1.0.0 · Audited source f62f45c · 30 November 2026<br/>Phase ownership follows the team's stated allocation. Formal names and student numbers come from the proposal. Later shared corrections are identified separately."}
+      ]
+    },
+    {
+      "title": "1. What we set out to build",
+      "blocks": [
+        {"type": "p", "text": "A folder full of downloads, backup copies and files called 'final' can become difficult to trust. Two files may contain the same bytes under different names. Two others may look related while containing information worth keeping. FileWise was proposed to help a Windows user work through those situations with enough information to make a careful decision."},
+        {"type": "p", "text": "The finished application follows that idea closely. A user selects folders, scans their contents, narrows the results, reviews exact copies and possible versions, compares supported documents, and confirms a specific selection before moving anything to the Windows Recycle Bin. The recommendation is based on modification time; the decision remains with the user."},
+        {"type": "h", "text": "The result of this review"},
+        {"type": "p", "text": "The checked source implements the initial workflow described on pages 2 and 3 of the proposal. It includes the custom AVL tree, exact detection, supported document and image similarity, directional document differences, result selection and confirmed recycling. No unresolved blocker was found in the exercised workflows. That conclusion applies to the stated formats and operating limits, rather than every possible document or Windows configuration."},
+        {"type": "metrics"},
+        {"type": "p", "text": "The latest merged baseline was f7136bb, which brought in the Phase 3 results UI. Completion work followed in b45666b. This audit checked f62f45c, including the two new date fixes. The work is on complete/full-tool and is proposed through pull request #5; a prepared change should not be described as already merged into main."},
+        {"type": "h", "text": "How to read the report"},
+        {"type": "p", "text": "The next three pages compare the implementation with the proposal. The following pages explain each phase, the integration and the AVL design. The second half records defects, test evidence, actual application screens, remaining limits and a demonstration plan. Ownership is discussed as a phase responsibility, with commit evidence where it is available."}
+      ]
+    },
+    {
+      "title": "2. Proposal comparison: discovery and exact copies",
+      "blocks": [
+        {"type": "p", "text": "The proposal is the reference point for this comparison. A feature is marked implemented when there is a working code path and supporting verification. The status does not mean every file on every machine has been tested."},
+        {"type": "table", "widths": [1.25, 2.35, 1.1], "headers": ["Proposal requirement", "What the application does", "Status / evidence"], "rows": [
+          ["Windows desktop application", "PySide6 provides the folder scanner, results tabs, comparison view, review dialog and AVL explorer. A portable executable is built for Windows x64.", "Implemented; GUI and packaged checks"],
+          ["One or more folders", "Selected folders are scanned recursively. Overlapping selections do not create duplicate catalog entries. Unreadable entries are reported while other roots continue.", "Implemented; scanner and audit fixtures"],
+          ["File name, location, extension, size and dates", "Each FileRecord holds absolute location, size, creation/modification data and filesystem identity. The results expose the requested metadata.", "Implemented; metadata/UI checks"],
+          ["File type, date and size filters", "A FileQuery retrieves the modification-date range through the AVL index, then applies extension and byte-size filters. Applying filters reruns analysis on that subset.", "Implemented; catalog and UI tests"],
+          ["Size followed by SHA-256", "Only repeated-size candidates require hashing. Content is streamed in chunks. Equal names, extensions or dates alone never establish an exact group.", "Implemented; independent byte reference"],
+          ["Unsupported similarity types still receive exact checks", "The exact path is independent of text extraction and image decoding. Renamed files, binary files and audio/video bytes can still be exact-checked, subject to readability and the shortcut rule.", "Implemented; cross-extension and audit cases"]
+        ]},
+        {"type": "p", "text": "This is an important distinction in the implementation: file discovery, exact equality and possible similarity are separate decisions. A PDF that cannot be text-extracted can still participate in a valid exact-byte group. Its extraction warning remains visible."}
+      ]
+    },
+    {
+      "title": "3. Proposal comparison: related versions",
+      "blocks": [
+        {"type": "table", "widths": [1.25, 2.35, 1.1], "headers": ["Proposal requirement", "What the application does", "Status / evidence"], "rows": [
+          ["TXT, PDF and DOCX text comparison", "TXT supports UTF-8 and BOM-marked UTF-16. PDF uses text layers. DOCX covers body paragraphs and tables, including nested/merged cells. Extraction failures and coverage gaps produce issues.", "Implemented within documented coverage"],
+          ["Content-derived similarity", "Documents use normalized token frequencies and pairwise smoothed TF-IDF/cosine. The score describes content overlap; names and dates do not produce the score.", "Implemented; cross-format and Unicode tests"],
+          ["JPG/PNG perceptual hashing", "Static images are oriented using EXIF data, composited on white, resized and compared using a 64-bit DCT perceptual hash and Hamming distance.", "Implemented; resizing/recompression tests"],
+          ["Potentially related file groups", "Qualifying pairs form connected groups. Every pair inside a displayed group retains its own score, method and threshold, including pairs below the threshold.", "Implemented; chain-group and UI evidence"],
+          ["Newest version first, older files available", "Group members are ordered by modification time. Newest and tied-newest recommendations are shown. Earlier members stay visible and selectable.", "Implemented; ordering and tie tests"],
+          ["Added, removed or changed document content", "The comparison service produces directional line blocks. The UI shows both sides, optional unchanged context, and warnings when only part of the supported text could be extracted.", "Implemented; reconstruction and UI checks"]
+        ]},
+        {"type": "p", "text": "A connected group needs careful wording. If document A resembles B, and B resembles C, the group can contain all three even when A and C have little overlap. The pair-evidence panel makes that visible. Users are not asked to assume that every group member is interchangeable."},
+        {"type": "p", "text": "The default thresholds are 0.35 for text and 0.90 for images. They are configurable analysis defaults and useful review heuristics. The proposal does not prescribe a universal accuracy percentage, and this report does not invent one."}
+      ]
+    },
+    {
+      "title": "4. Proposal comparison: review, safety and coursework",
+      "blocks": [
+        {"type": "table", "widths": [1.25, 2.35, 1.1], "headers": ["Proposal requirement", "What the application does", "Status / evidence"], "rows": [
+          ["Shortcuts excluded from content comparison", "Windows .lnk files remain metadata-only. They are excluded from exact and related content reads.", "Implemented; scanner/exact tests"],
+          ["Avoid protected system/application folders", "The default policy skips system/app roots, app-data locations, links/junctions and selected internals such as .git and .venv.", "Implemented; policy tests"],
+          ["Detailed results, filtering and sorting", "All, exact and related views expose file details. Numeric/date fields sort by underlying values. Related results include applicable scores and pair evidence.", "Implemented; desktop tests"],
+          ["Multi-selection and recovery estimate", "The same file ID stays synchronized across views and is counted once. The UI shows logical bytes. Exact-group estimates retain one copy per group.", "Implemented; selection/size tests"],
+          ["Review, then confirm Windows recycling", "A fixed full-path selection must be acknowledged and confirmed. Native operations use recycle flags and a permanent-delete veto. Individual outcomes are retained.", "Implemented; mocked and native tests"],
+          ["No automatic deletion", "Scanning, comparison, checking boxes and selecting older copies do not move files. The review dialog defaults to cancellation.", "Implemented; no-move and review tests"],
+          ["AVL as the primary selected structure", "Full modification timestamps key a custom AVL tree. Equal keys hold file-ID buckets. Live catalog changes insert/delete through the tree; date queries traverse it.", "Implemented; reference and invariant tests"],
+          ["Show insertion, search, deletion and rotations", "The live explorer and an isolated operation demo show buckets, heights, balance, LL/RR/LR/RL rotations and deletion behavior.", "Implemented; AVL demo and tests"]
+        ]},
+        {"type": "small", "text": "Audio/video similarity is explicitly future scope in the proposal. OCR, accounts, a database, saved scan history and automatic cleanup are not promised initial requirements. Their absence is not counted as a missing core feature."}
+      ]
+    },
+    {
+      "title": "5. Pahan's contribution: Phase 1",
+      "blocks": [
+        {"type": "p", "text": "Pahan's phase established the foundation that the other two phases depend on. Before similarity or version review could work, the application needed a dependable way to discover files, describe them, organize them by date and show a usable first result."},
+        {"type": "table", "widths": [1.2, 2.8], "headers": ["Area", "Work delivered"], "rows": [
+          ["Project structure and contracts", "Created the Python package, shared immutable records, scan/query/result contracts, development setup, CI checks and the first team handoff."],
+          ["Folder discovery", "Implemented recursive multi-folder scanning, metadata capture, stable path-based file IDs, overlap handling, policy exclusions, warning collection and cancellation."],
+          ["AVL index and catalog", "Built the custom timestamp-keyed AVL tree, equal-timestamp buckets, insertion/search/deletion, rotations, range queries, catalog synchronization and an isolated operation demonstration."],
+          ["Exact matching", "Implemented size-based candidate reduction and streamed SHA-256 matching. Added state checks around file reads and newest-first exact groups."],
+          ["Desktop foundation", "Provided the initial folder/filters/results interface, background scan worker, all-file and exact views, selection synchronization, metrics and AVL explorer."],
+          ["Verification and handoff", "Added AVL, scanning, exact-match and desktop tests, sample data and launch instructions so the next phase had runnable services to extend."]
+        ]},
+        {"type": "p", "text": "The main evidence is commit ecf9c27, authored as Pahan Lankage. It contains the initial desktop/scanner/index/exact implementation and its tests. Exact matching therefore belongs to the Phase 1 baseline, even though Phase 2 later integrates and strengthens that path."},
+        {"type": "p", "text": "Pahan also handled later repository integration and completion work. Those changes include the corrective Phase 2 pass, the completed recycling workflow and this audit. They are additional shared finishing work; they do not change the team's original assignment of Phase 2 to Binuka and Phase 3 to Nleesha."}
+      ]
+    },
+    {
+      "title": "6. Binuka's contribution: Phase 2",
+      "blocks": [
+        {"type": "p", "text": "Binuka's phase added the content analysis needed to move beyond identical copies. This is where FileWise starts answering a more useful question: which supported documents or images may be versions of the same material? The phase takes Phase 1 records as input and returns analysis data for the desktop to present."},
+        {"type": "table", "widths": [1.2, 2.8], "headers": ["Area", "Work associated with Phase 2"], "rows": [
+          ["Document extraction", "Introduced TXT, PDF and DOCX extraction through TextExtractionService and format-specific libraries."],
+          ["Text similarity", "Introduced normalized text comparison using TF-IDF/cosine in TextSimilarityService, with tests for similar, different and empty inputs."],
+          ["Image similarity", "Introduced ImageHashingService, the DCT perceptual hash and normalized Hamming-distance comparison for supported static images."],
+          ["Related groups", "Added the related-group analysis path and shared result models so content matches could become reviewable groups."],
+          ["Backend test coverage", "Added extraction, text similarity, image hashing and related-group tests. These became the base for the later integration regressions."]
+        ]},
+        {"type": "h", "text": "How the final implementation differs from the first delivery"},
+        {"type": "p", "text": "The original Phase 2 branch was merged through PR #1. Follow-up work in 56781f8 completed directional document differences, combined exact/related analysis, stronger file-state checks, cancellation and resource limits. It also improved extraction coverage, Unicode handling, image orientation, group evidence and error reporting. Those corrections are credited as shared integration under Pahan's repository, with coding-assistant support."},
+        {"type": "p", "text": "The team identifies Binuka as the Phase 2 lead. The initial implementation commits 996d00c and e01bd6b use the generic author 'Your Name', so their author field alone cannot independently prove personal authorship. The report uses the team's allocation and the Phase 2 branch history together, rather than treating that placeholder as a separate contributor."},
+        {"type": "small", "text": "Main modules: core/analysis/extraction.py, similarity.py, image_hashing.py and related.py. The completed phase also includes content.py, comparison.py and service.py through the shared corrective pass."}
+      ]
+    },
+    {
+      "title": "7. Nleesha's contribution: Phase 3",
+      "blocks": [
+        {"type": "p", "text": "Nleesha's phase brought the analysis into the user-facing workflow. A correct similarity score is only useful when a person can find it, understand which files it relates to, and compare the documents without the interface freezing."},
+        {"type": "table", "widths": [1.2, 2.8], "headers": ["Area", "Verified contribution in the history"], "rows": [
+          ["Related-file results", "Added the related-files tab and the first desktop rendering of content-based groups."],
+          ["Document comparison", "Added document selectors, comparison outputs and the ComparisonJob background-worker path."],
+          ["Review conveniences", "Earlier commits improve exact-copy tooltips and add the older-copy selection action."],
+          ["Desktop verification", "Extended desktop tests around the new screens and integrated the changes with the shared main branch."]
+        ]},
+        {"type": "p", "text": "Commit f083911 is authored as Devi Nileesha Gunarathne and was merged through PR #4. The earlier review improvements appear in b511e4a and e8b8502. 'Nleesha' is the spelling supplied by the team for this report; the Git author spelling is retained here so the evidence remains traceable."},
+        {"type": "h", "text": "What still needed completion after the UI merge"},
+        {"type": "p", "text": "The merged Phase 3 update provided the related and comparison screens, but the full proposal workflow still needed reviewed native recycling, stronger selection/evidence presentation and several state/lifecycle fixes. The shared completion commit b45666b added the fixed review plan, acknowledgement dialog, Windows adapter, receipts, catalog/AVL refresh, packaging and broader desktop regressions."},
+        {"type": "p", "text": "The same pass repaired shutdown during comparison, stale comparison output, incomplete-difference presentation and result visibility on smaller windows. The final audit then corrected historical-date rendering and extreme-date filter handling. Phase 3 remains Nleesha's assigned responsibility, while these finishing changes are identified as shared integration rather than attributed entirely to the original UI delivery."},
+        {"type": "small", "text": "Main areas: ui/window.py, ui/theme.py, application/workers.py and desktop tests. Final shared additions: ui/review.py, core/recycling/, executable build and packaged self-checks."}
+      ]
+    },
+    {
+      "title": "8. How the three phases become one tool",
+      "blocks": [
+        {"type": "diagram"},
+        {"type": "p", "text": "The boundaries are local Python service calls. There is no web server or database connection in the scan path. That keeps the coursework focused on the chosen structure and algorithms, while the desktop coordinates long-running work through background threads."},
+        {"type": "table", "widths": [1.2, 1.6, 2], "headers": ["Boundary", "Input", "Output / responsibility"], "rows": [
+          ["ScanService", "Folder roots and scan options", "Complete catalog, scan warnings and exclusion count"],
+          ["FileCatalog", "Records and FileQuery", "AVL-backed date retrieval followed by type/size filtering; immutable snapshot"],
+          ["AnalysisService", "Versioned catalog snapshot", "Exact groups, related groups, pair evidence, issues and completion state"],
+          ["ComparisonService", "Two current FileRecords", "Directional text blocks, extraction issues and completeness flag"],
+          ["RecycleService", "Current catalog IDs; reviewed fixed plan", "Confirmed, single-use native attempt and a per-file receipt"],
+          ["GUI workers", "The user's selected operation", "Progress, cancellation and results delivered back to the main UI thread"]
+        ]},
+        {"type": "p", "text": "The catalog has one active job owner at a time. Scan IDs and revision numbers help the application distinguish current records from an older result. Successful recycling removes records through the catalog, so the AVL tree and remaining groups stay aligned. When a refresh cannot complete, the receipt is preserved and the application asks for a rescan."},
+        {"type": "small", "text": "Supporting dictionaries, lists, hashing and grouping algorithms are still used where they fit. The AVL tree remains the coursework's primary chosen structure for modification-time organization and retrieval."}
+      ]
+    },
+    {
+      "title": "9. The AVL tree: what to explain in the viva",
+      "blocks": [
+        {"type": "p", "text": "Each distinct full modification timestamp is one AVL node. The node holds a bucket of file records keyed by file ID. This matters because several files can share a timestamp: storing only one record per date would lose information. The catalog also keeps an ID lookup so the UI can refer to a particular file consistently."},
+        {"type": "table", "widths": [1.15, 2.85], "headers": ["Operation", "What happens in FileWise"], "rows": [
+          ["Insert", "The scanner adds a record through FileCatalog. A new timestamp creates a node; an equal timestamp updates that node's bucket. Heights and balance are maintained."],
+          ["Search", "The tree follows timestamp comparisons to a matching node and returns the records in its bucket."],
+          ["Date range", "The tree prunes subtrees outside start <= timestamp < stop. The catalog then applies extension and size checks to the returned candidates."],
+          ["Delete", "Removing one file preserves the timestamp node while other bucket members remain. Removing the final member deletes the node and rebalances. A two-child deletion preserves the successor's whole bucket."],
+          ["Rotations", "LL and RR use one rotation. LR and RL use two. Stored heights and balance factors are checked by validate() in tests and demonstrations."]
+        ]},
+        {"type": "h", "text": "Complexity, stated precisely"},
+        {"type": "p", "text": "Let u be the number of distinct timestamp nodes and k the number of returned file records. Tree search and structural insertion/deletion take O(log u). Returning a timestamp bucket adds the cost of producing its records. A date-range retrieval takes O(log u + k), followed by O(k) metadata filtering. Dictionary bucket updates are expected O(1). The O(n) validation routine is a diagnostic, not part of every normal scan insertion."},
+        {"type": "p", "text": "A clear demonstration is to insert two records with the same timestamp, remove one, and show that the other survives. Then run all four rotation cases and delete a node with two children. Finally, apply a date filter in the real UI to show that the tree supports an actual product feature."},
+        {"type": "code", "text": ".venv\\Scripts\\python.exe -m filewise --avl-demo"},
+        {"type": "small", "text": "The fresh independent audit exercised 20,000 mixed insert/delete decisions and 800 bounded range comparisons against a separate reference. All checked invariants and returned record sets matched."}
+      ]
+    },
+    {
+      "title": "10. Bug review: what was found and corrected",
+      "blocks": [
+        {"type": "p", "text": "The first two entries below were found in this fresh audit. The remaining entries record the completion review of the merged UI baseline. All listed fixes are present in the audited source; they are not unresolved defects being passed to another teammate."},
+        {"type": "table", "widths": [0.6, 1.3, 2.6], "headers": ["ID / impact", "Observed problem", "Correction and evidence"], "rows": [
+          ["A01\nMedium", "A pre-1970 file date could raise an OSError while rendering results on Windows.", "Local formatting now falls back to a labelled UTC value. Out-of-calendar values show Unavailable. A real historical fixture renders successfully."],
+          ["A02\nMedium", "An extreme date filter could overflow before a scan began; native date conversion errors were not handled.", "Filter validation reports ValueError, OSError and OverflowError. A 9999-12-31 regression test verifies a warning and no worker launch."],
+          ["B01\nHigh", "Closing during document comparison could destroy a running worker.", "All worker types are cancelled cooperatively, and closing waits for completion. Desktop shutdown regressions pass."],
+          ["B02\nMedium", "A different document selection could leave an old comparison displayed.", "Selection, scan and filter changes invalidate old differences. Partial available text remains visible with coverage warnings."],
+          ["B03\nCore gap", "The merged results UI did not complete the proposal's native recycling workflow.", "Added fixed reviewed plans, explicit acknowledgement, recycle-only native operations, receipts and result refresh."],
+          ["B04\nMedium", "Related-file selection and group evidence were incomplete.", "File IDs now synchronize across views. All intra-group pair scores, thresholds, indirect relationships and timestamp ties are visible."],
+          ["B05\nHigh", "A cancellation/refresh failure after a move needed an accurate receipt and current-state handling.", "Completed moves remain recorded; unattempted files remain. Unknown refresh state requires a rescan. Partial-operation tests pass."],
+          ["B06\nMedium", "Long locations and dense controls could push results/actions out of view.", "Bounded document selectors, collapsible settings and layout checks keep the results workspace usable. Actual screenshots were inspected."],
+          ["B07\nHigh", "Windows can treat an HTML file and its companion folder as connected items.", "FOF_NO_CONNECTED_ELEMENTS limits operations to reviewed files. The native flag regression asserts this setting alongside recycle-only flags."]
+        ]},
+        {"type": "small", "text": "Impact labels are engineering judgments for this report, not a formal CVSS assessment. No user documents were used as destructive test inputs."}
+      ]
+    },
+    {
+      "title": "11. Fresh verification: automated test evidence",
+      "blocks": [
+        {"type": "p", "text": "The complete local suite was rerun after the date fixes, with the disposable native recycle test explicitly enabled. It finished with 113 passed, one skipped, and no failures. Ruff linting and formatting checks passed; pip reported no broken requirements."},
+        {"type": "test_table"},
+        {"type": "p", "text": "The one skipped case attempts to create a real symbolic link. This Windows account lacks permission to create it. The skip is an environment limitation, not a successful test, and it remains visible in the evidence. Normal CI also skips the opt-in real-recycling case, so its expected count is 112 passed and two skipped."},
+        {"type": "p", "text": "The checks cover much more than successful sample scans: overlapping roots, unreadable paths, equal timestamps, same-size nonduplicates, shortcuts, changed/missing files, corrupt formats, extraction limits, Unicode, image variants, group chains, directional changes, synchronized selection, review cancellation and worker shutdown."},
+        {"type": "small", "text": "Environment: Windows, Python 3.12.10, PySide6 Essentials 6.12.0 and the repository lock file. Desktop regression tests use Qt offscreen mode; separate native-platform and executable checks exercise actual Windows construction and packaged dependencies. JUnit evidence is saved by the audit process."}
+      ]
+    },
+    {
+      "title": "12. Independent checks and the packaged application",
+      "blocks": [
+        {"type": "audit_table"},
+        {"type": "p", "text": "These checks use generated fixtures and independent expected results. Exact groups are compared with the bytes written to the fixtures. AVL ranges are compared with a separate dictionary reference. Document difference blocks must reconstruct both complete extracted texts. Those comparisons help catch errors that a test copying the implementation's logic might miss."},
+        {"type": "h", "text": "Native recycling was exercised separately"},
+        {"type": "p", "text": "The opt-in native test creates one disposable file, requests a real Windows recycle operation, checks the native receipt and verifies that the source is absent. Other tests cover locked writers, changed/missing inputs, rejected confirmation, replayed/forged plans, protected locations, partial failure, cancellation and uncertain outcomes. Test adapters move only their own fixtures."},
+        {"type": "h", "text": "The executable was checked as an executable"},
+        {"type": "p", "text": "The portable Windows build completed and its startup self-check passed. Fresh PDF, DOCX and PNG fixtures verified that required templates, codecs and libraries were included. A separate packaged --self-check-recycle invocation passed through the actual GUI worker and native adapter, using one newly created sample. It accepts no target path and never empties the Recycle Bin."},
+        {"type": "p", "text": "The distribution is FileWise-Windows.zip. Users extract the whole archive and run FileWise/FileWise.exe with its _internal folder beside it. Python is not required on the target machine. Archive integrity and required entries were checked during preparation."},
+        {"type": "ci_status"},
+        {"type": "small", "text": "The 1,002-file exercise is a correctness check at that fixture size. It is not a benchmark for millions of files, every storage device or parser behavior on hostile documents."}
+      ]
+    },
+    {
+      "title": "13. What the finished review flow looks like",
+      "blocks": [
+        {"type": "image", "path": "assets/related-files.png", "width": 474, "caption": "Actual related-files screen on generated samples: newest recommendation, file selection and every pair's score/threshold are visible together."},
+        {"type": "image", "path": "assets/recycle-review.png", "width": 360, "caption": "Actual review dialog. Full locations and logical size are fixed for this plan. The acknowledgement is unchecked and the move action is disabled."},
+        {"type": "p", "text": "The screenshots use disposable demo data, not personal documents. No recycle operation was performed to capture them. Locations in the images are local sample paths and are not installation instructions."}
+      ]
+    },
+    {
+      "title": "14. Comparing content without hiding uncertainty",
+      "blocks": [
+        {"type": "image", "path": "assets/document-comparison.png", "width": 474, "caption": "Actual directional comparison of the generated original and edited notes. The added line appears on the comparison side."},
+        {"type": "p", "text": "The user chooses an original on the left and a comparison document on the right. The service reads both current records, extracts the supported text and produces equal, added, removed or changed blocks. The default view focuses on changes; unchanged context can be enabled when needed."},
+        {"type": "p", "text": "This is a text-content comparison. It does not preserve the original document layout or compare formatting. A scanned PDF may have no useful text layer, while a mixed PDF may have only partial extraction. Available blocks stay visible when possible, with the coverage warning beside them. An empty result is not silently presented as proof that unreadable documents are identical."},
+        {"type": "p", "text": "Changing either document clears an old completed comparison. Starting a new scan or applying filters also clears it. That prevents a believable-looking result from being attached to the wrong pair of files."}
+      ]
+    },
+    {
+      "title": "15. Remaining limits and sensible improvements",
+      "blocks": [
+        {"type": "table", "widths": [1.2, 2.1, 1.3], "headers": ["Area", "Current boundary", "Next action / priority"], "rows": [
+          ["Demonstration machine", "Local build and checked CI environment have passed. Another machine's drive policy and permissions can differ.", "Run the same workflow on the agreed demonstration PC. High priority."],
+          ["Large result sets", "QTreeWidget rows are populated eagerly. The audit checks 1,002 files; it does not establish a large-library responsiveness target.", "Measure larger real datasets; consider model/view pagination or virtualization. Medium."],
+          ["Similarity calibration", "Defaults are heuristic. Common words, reordered text or visually simple images can produce misleadingly high overlap.", "Review representative coursework documents/images and keep manual confirmation. Medium."],
+          ["Extraction coverage", "PDF text layers and DOCX body paragraphs/tables are supported. OCR, headers/footers, tracked revisions and layout are outside coverage.", "Keep warnings visible. Add coverage only if scope expands."],
+          ["Recycling locations", "Requires Windows 10/11, a local fixed drive and an available Recycle Bin. Protected, linked, removable/network or writer-locked inputs are refused.", "Explain supported locations in the demonstration."],
+          ["Resource limits", "Similarity input/text/pair budgets are explicit. A parser, decoder or native operation must return before cooperative cancellation can finish.", "Narrow filters when warned; consider process isolation for a broader product."],
+          ["Storage estimates", "Displayed values are logical bytes. Hard links, allocation, compression and Recycle Bin retention affect actual reclaimed space.", "Describe the estimate accurately; avoid promising immediate savings."],
+          ["Results lifetime", "The catalog is in memory. Restored files and later filesystem changes need a rescan.", "Saved history is optional future work, not a missing proposal requirement."],
+          ["Timestamp extremes", "Unsupported local display conversions fall back to UTC; unrepresentable filters warn. Dates outside the calendar show Unavailable.", "Covered by the new regressions; retain the explicit labels."]
+        ]},
+        {"type": "p", "text": "The next useful step is rehearsal with the actual coursework dataset and machine. Adding accounts, cloud services or unrelated features would increase the workload without demonstrating the proposal more clearly."}
+      ]
+    },
+    {
+      "title": "16. Final responsibility and evidence matrix",
+      "blocks": [
+        {"type": "table", "widths": [1.45, 1, 2.25], "headers": ["Deliverable", "Phase lead", "Evidence / integration note"], "rows": [
+          ["Package setup, contracts and initial CI", "Pahan · 1", "ecf9c27; later lock/build additions are shared completion."],
+          ["Folder scanning, policy and metadata", "Pahan · 1", "core/scanning/ and scan tests."],
+          ["AVL tree, catalog and date queries", "Pahan · 1", "core/indexing/; live explorer and operation demo."],
+          ["Size/SHA-256 exact baseline", "Pahan · 1", "core/analysis/exact.py; extended in the shared corrective pass."],
+          ["Text extraction and similarity", "Binuka · 2", "996d00c and Phase 2 branch; final safety/coverage strengthened in 56781f8."],
+          ["Image hash and related grouping", "Binuka · 2", "996d00c/e01bd6b; later orientation, evidence and grouping corrections."],
+          ["Directional comparison backend", "Shared Phase 2 completion", "comparison.py added/completed through 56781f8 under Pahan's repository."],
+          ["Related/comparison UI and worker", "Nleesha · 3", "f083911; author Devi Nileesha Gunarathne; merged through PR #4."],
+          ["Older-copy selection and tooltips", "Nleesha · 3", "e8b8502 and b511e4a, extending the Phase 1 results UI."],
+          ["Native review/recycle, receipts and build", "Shared Phase 3 completion", "b45666b; under Pahan's repository, with coding-assistant support."],
+          ["Date fixes, fresh audit and final report", "Pahan / shared verification", "f62f45c plus the report deliverables; the report separates fixes from original phase work."]
+        ]},
+        {"type": "p", "text": "Phase ownership is more meaningful here than a percentage based on lines changed. The repository includes merges, generic early author details and later corrections across module boundaries. A line-count split would give a false sense of precision. Each lead should be able to explain their phase's input, processing, output and tests, while all three should understand the complete review-and-confirmation flow."},
+        {"type": "small", "text": "This matrix records the team's stated responsibilities and observable history. It does not claim sole authorship, invent individual working hours or assign undocumented contribution percentages."}
+      ]
+    },
+    {
+      "title": "17. A clear demonstration and handover plan",
+      "blocks": [
+        {"type": "table", "widths": [0.55, 1.1, 2.75], "headers": ["Step", "Presenter", "What to show and explain"], "rows": [
+          ["1", "Pahan", "Launch the portable application or source demo. Explain the duplicate/version problem and show the six generated files."],
+          ["2", "Pahan", "Scan folders, inspect metadata and exact groups, apply date/type/size filters and show the live AVL index."],
+          ["3", "Pahan", "Run the isolated AVL demo: four rotations, equal-key buckets, search, date range and deletion."],
+          ["4", "Binuka", "Open related results. Explain extracted-text similarity, image perceptual hashing, score thresholds and indirect group relationships."],
+          ["5", "Binuka / Nleesha", "Compare original and edited documents. Explain the directional added/removed/changed blocks and extraction limits."],
+          ["6", "Nleesha", "Select files across views. Show the unique selection total, fixed full-path review and the acknowledgement gate. Cancel once to demonstrate no move."],
+          ["7", "Nleesha", "Using newly created disposable samples only, confirm a move, show the per-file receipt and the updated catalog/AVL/groups. Explain restoration through Windows Recycle Bin."],
+          ["8", "All three", "Summarize the proposal mapping, the checked evidence, the genuine limits and the shared corrections."]
+        ]},
+        {"type": "h", "text": "Before presenting"},
+        {"type": "p", "text": "Extract the whole portable archive and test it on the agreed Windows machine. Prepare readable sample documents and images, including one changed version and one unrelated file. Keep the native recycling demonstration limited to fresh disposable samples. Check that the report, source branch and executable describe the same revision."},
+        {"type": "p", "text": "Merge the reviewed PR through the team's normal workflow when it is accepted. Keep the user guide, lock file, proposal and verification instructions with the submission. Compare the final package with the full coursework rubric too: the three-page proposal does not specify every marking or submission rule."},
+        {"type": "code", "text": ".venv\\Scripts\\python.exe -m filewise --demo\n.venv\\Scripts\\python.exe -m filewise --analysis-demo\n.venv\\Scripts\\python.exe -m filewise --avl-demo"}
+      ]
+    },
+    {
+      "title": "18. Evidence, reproduction and final assessment",
+      "blocks": [
+        {"type": "p", "text": "FileWise now connects the original proposal's main ideas into a working desktop tool. Pahan's foundation supplies the metadata and AVL-backed organization; Binuka's phase supplies the related-content analysis; Nleesha's phase brings the results and comparisons into the interface. Shared finishing work closes the recycling, state-handling and distribution gaps."},
+        {"type": "p", "text": "The final judgment is evidence-based: the initial scope is implemented within the stated coverage, all exercised checks passed after the date fixes, and no unresolved blocker was found in those paths. Larger libraries, additional document layouts and another machine's filesystem settings remain areas for further validation. The team can demonstrate a complete workflow without claiming that every conceivable edge case has been eliminated."},
+        {"type": "h", "text": "Primary project evidence"},
+        {"type": "p", "text": "1. FileWise_ PDSA Proposal.pdf: page 1 team details; page 2 workflow, processing and outputs; page 3 AVL requirement and justification.<br/>2. Repository source and tests at f62f45c, with implementation history ecf9c27, 996d00c, e01bd6b, 56781f8, f083911 and b45666b.<br/>3. docs/USER_GUIDE.md, docs/PHASE_2.md, docs/TEAM_HANDOFF.md and docs/REQUIREMENTS_VERIFICATION.md.<br/>4. Fresh JUnit results, extended-audit JSON, build log and actual sample-data screenshots captured for this review."},
+        {"type": "h", "text": "Reproduce the key checks"},
+        {"type": "code", "text": ".venv\\Scripts\\python.exe -m pytest -q --run-recycle\n.venv\\Scripts\\python.exe -m ruff check .\n.venv\\Scripts\\python.exe -m ruff format --check .\n.venv\\Scripts\\python.exe -m pip check\n.venv\\Scripts\\python.exe scripts/audit_project.py\n.venv\\Scripts\\python.exe -m filewise --self-check\npowershell -ExecutionPolicy Bypass -File scripts/build_windows.ps1"},
+        {"type": "small", "text": "The --run-recycle option recycles a newly generated disposable fixture. Normal tests use a test adapter and skip that native operation. The separate executable --self-check-recycle also creates its own sample and accepts no file target."},
+        {"type": "links"},
+        {"type": "small", "text": "Report preparation: source inspection, generated-fixture testing, native/package checks and technical editing with coding-assistant support. The contribution account follows the team's allocation and available Git evidence; it does not imply that every final line was individually written without assistance."}
+      ]
+    }
+  ]
+}

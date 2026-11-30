@@ -62,6 +62,20 @@ for coverage and evidence, [the team handoff](docs/TEAM_HANDOFF.md) for ownershi
 and [the analysis API guide](docs/PHASE_2.md) for algorithms and limits.
 `FileWise_ PDSA Proposal.pdf` remains the source of requirements.
 
+## Project report
+
+[Download the project report](reports/FileWise_Project_Report.pdf) for the
+proposal comparison, Pahan/Binuka/Nleesha phase contributions, resolved defects,
+fresh verification results, screenshots, limits, and demonstration plan.
+It records the audited application revision rather than claiming later changes
+were part of that test run. Saved evidence and editable content are in `reports/`.
+
+The PDF renderer is separate from application dependencies. To regenerate it,
+use Python with PyMuPDF installed and Windows Segoe UI fonts:
+`python scripts/build_report.py`. This renders the saved evidence; it does not
+rerun tests. For the independent generated-fixture audit, run
+`.venv\Scripts\python.exe scripts/audit_project.py`.
+
 ## Verify and build
 
 ```powershell
