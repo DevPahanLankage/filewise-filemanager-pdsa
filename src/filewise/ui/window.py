@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QDateEdit,
     QDoubleSpinBox,
     QFileDialog,
@@ -36,8 +37,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from filewise.application.workers import JobResult, ScanJob
-from filewise.contracts.models import FileQuery, FileRecord, Progress, ScanOptions, path_key
+from filewise.application.workers import ComparisonJob, JobResult, ScanJob
+from filewise.contracts.models import (
+    DocumentDiff,
+    FileQuery,
+    FileRecord,
+    Progress,
+    ScanOptions,
+    path_key,
+)
+from filewise.core.analysis.extraction import TextExtractionService
 from filewise.core.indexing.avl import AVLNode
 from filewise.core.indexing.demo import operation_demo
 from filewise.core.scanning.scanner import ScanService
@@ -89,6 +98,7 @@ class MainWindow(QMainWindow):
         self.scanner = scanner or ScanService()
         self.result: JobResult | None = None
         self._job: ScanJob | None = None
+        self._comparison_job: ComparisonJob | None = None
         self._selected: set[str] = set()
         self._file_items: dict[str, list[QTreeWidgetItem]] = {}
         self._syncing = False
@@ -307,6 +317,64 @@ class MainWindow(QMainWindow):
         self.issues_tree.setRootIsDecorated(False)
         self.issues_tree.header().setStretchLastSection(True)
         self.tabs.addTab(self.issues_tree, "Warnings")
+        # Related files tab
+        self.related_tree = QTreeWidget()
+        self.related_tree.setHeaderLabels(
+            ["File / group", "Similarity / size", "Type / extension", "Count / modified"]
+        )
+        self.related_tree.setRootIsDecorated(True)
+        self.related_tree.header().setStretchLastSection(True)
+        self.tabs.addTab(self.related_tree, "Related files")
+
+        # Compare documents tab
+        compare_widget = QWidget()
+        compare_layout = QVBoxLayout(compare_widget)
+
+        compare_controls = QHBoxLayout()
+
+        self.compare_left = QComboBox()
+        self.compare_right = QComboBox()
+
+        self.compare_left.currentIndexChanged.connect(
+            self._update_compare_button
+        )
+        self.compare_right.currentIndexChanged.connect(
+            self._update_compare_button
+        )
+
+        compare_controls.addWidget(label("Original document", "hint"))
+        compare_controls.addWidget(self.compare_left, 1)
+        compare_controls.addWidget(label("Compare with", "hint"))
+        compare_controls.addWidget(self.compare_right, 1)
+
+        self.compare_button = QPushButton("Compare documents")
+        self.compare_button.setEnabled(False)
+        self.compare_button.clicked.connect(self._start_comparison)
+        compare_controls.addWidget(self.compare_button)
+
+        compare_layout.addLayout(compare_controls)
+
+        compare_results = QHBoxLayout()
+
+        self.compare_left_output = QPlainTextEdit()
+        self.compare_left_output.setReadOnly(True)
+        self.compare_left_output.setPlaceholderText(
+            "Original document differences will appear here."
+        )
+
+        self.compare_right_output = QPlainTextEdit()
+        self.compare_right_output.setReadOnly(True)
+        self.compare_right_output.setPlaceholderText(
+            "Comparison document differences will appear here."
+        )
+
+        compare_results.addWidget(self.compare_left_output)
+        compare_results.addWidget(self.compare_right_output)
+
+        compare_layout.addLayout(compare_results, 1)
+
+        self.tabs.addTab(compare_widget, "Compare documents")
+        
         layout.addWidget(self.tabs, 1)
         footer = QHBoxLayout()
         self.status_text = label("Ready when you are.", "hint")
@@ -567,15 +635,149 @@ class MainWindow(QMainWindow):
         if self._close_when_done:
             QTimer.singleShot(0, self.close)
 
+    
+    @Slot()
+    def _start_comparison(self) -> None:
+        if (
+            self.result is None
+            or self._job is not None
+            or self._comparison_job is not None
+        ):
+            return
+
+        left_id = self.compare_left.currentData()
+        right_id = self.compare_right.currentData()
+
+        if left_id is None or right_id is None or left_id == right_id:
+            return
+
+        records = {
+            record.file_id: record for record in self.result.records
+        }
+
+        left = records.get(left_id)
+        right = records.get(right_id)
+
+        if left is None or right is None:
+            self.status_text.setText(
+                "One of the selected documents is no longer available."
+            )
+            return
+
+        self.compare_left_output.clear()
+        self.compare_right_output.clear()
+
+        self._comparison_job = ComparisonJob(left, right, self)
+
+        self._comparison_job.progress.connect(self._on_progress)
+        self._comparison_job.completed.connect(self._on_comparison_completed)
+        self._comparison_job.failed.connect(self._on_comparison_failed)
+        self._comparison_job.cancelled.connect(self._on_comparison_cancelled)
+        self._comparison_job.finished.connect(self._on_comparison_finished)
+
+        self.status_pill.setText("Comparing documents…")
+        self.status_text.setText("Extracting and comparing document content…")
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.show()
+
+        self._update_compare_button()
+        self._update_controls()
+
+        self._comparison_job.start()
+
+    @Slot(object)
+    def _on_comparison_completed(self, result: DocumentDiff) -> None:
+        self.compare_left_output.clear()
+        self.compare_right_output.clear()
+
+        if result.issues:
+            self.compare_left_output.appendPlainText("Comparison warnings:")
+            for issue in result.issues:
+                self.compare_left_output.appendPlainText(
+                    f"{issue.code}: {issue.message}\nFile: {issue.path}"
+                )
+
+        if not result.complete:
+            self.compare_right_output.setPlainText(
+                "Comparison incomplete. Please review the warnings."
+            )
+            self.status_pill.setText("Comparison incomplete")
+            self.status_text.setText(
+                "The documents could not be fully compared. Review the warnings."
+            )
+            return
+
+        for block in result.blocks:
+            heading = block.kind.upper()
+
+            self.compare_left_output.appendPlainText(
+                f"--- {heading} (line {block.left_start + 1}) ---"
+            )
+            self.compare_left_output.appendPlainText(
+                "".join(block.left_lines) or "—"
+            )
+
+            self.compare_right_output.appendPlainText(
+                f"--- {heading} (line {block.right_start + 1}) ---"
+            )
+            self.compare_right_output.appendPlainText(
+                "".join(block.right_lines) or "—"
+            )
+
+        self.status_pill.setText("Comparison complete")
+        self.status_text.setText(
+            f"Document comparison complete · {len(result.blocks)} difference blocks"
+        )
+
+    @Slot(str)
+    def _on_comparison_failed(self, message: str) -> None:
+        self.compare_left_output.clear()
+        self.compare_right_output.setPlainText(
+            f"Comparison failed:\n{message}"
+        )
+        self.status_pill.setText("Comparison failed")
+        self.status_text.setText(
+            "The documents could not be compared. Your files were not modified."
+        )
+
+    @Slot()
+    def _on_comparison_cancelled(self) -> None:
+        self.compare_right_output.setPlainText(
+            "Document comparison was cancelled."
+        )
+        self.status_pill.setText("Comparison cancelled")
+        self.status_text.setText(
+            "Comparison cancelled. Your files were not modified."
+        )
+    
+    @Slot()
+    def _on_comparison_finished(self) -> None:
+        job = self._comparison_job
+        self._comparison_job = None
+
+        if job:
+            job.deleteLater()
+
+        self.progress_bar.hide()
+        self._update_compare_button()
+        self._update_controls()
+
+        if self._close_when_done:
+            QTimer.singleShot(0, self.close)
+
     @Slot()
     def cancel_job(self) -> None:
         if self._job:
             self._job.cancel_event.set()
             self.cancel_button.setEnabled(False)
             self.status_text.setText("Stopping safely…")
+        elif self._comparison_job:
+            self._comparison_job.cancel_event.set()
+            self.cancel_button.setEnabled(False)
+            self.status_text.setText("Stopping comparison safely…")
 
     def _update_controls(self) -> None:
-        busy = self._job is not None
+        busy = self._job is not None or self._comparison_job is not None
         for widget in (
             self.add_button,
             self.remove_button,
@@ -615,6 +817,17 @@ class MainWindow(QMainWindow):
         self._file_items.setdefault(record.file_id, []).append(item)
         return item
 
+    def _update_compare_button(self) -> None:
+        left_id = self.compare_left.currentData()
+        right_id = self.compare_right.currentData()
+        can_compare = (
+            left_id is not None
+            and right_id is not None
+            and left_id != right_id
+            and self._comparison_job is None
+        )
+        self.compare_button.setEnabled(can_compare)
+    
     def _render_results(self) -> None:
         assert self.result is not None
         result = self.result
@@ -624,6 +837,7 @@ class MainWindow(QMainWindow):
         self.files_tree.clear()
         self.issues_tree.clear()
         self.files_tree.setSortingEnabled(False)
+        self.related_tree.clear()
         for position, group in enumerate(result.analysis.exact_groups, 1):
             parent = QTreeWidgetItem(
                 self.duplicates_tree,
@@ -663,6 +877,89 @@ class MainWindow(QMainWindow):
             parent.setExpanded(True)
         for record in result.records:
             self._record_item(record, self.files_tree)
+        for group in result.analysis.related_groups:
+            group_item = QTreeWidgetItem(
+                self.related_tree,
+                [
+                    f"{group.similarity_type.title()} group · {len(group.members)} files",
+                    f"{group.average_similarity:.1%}",
+                    group.similarity_type.title(),
+                    str(len(group.members)),
+                ],
+            )
+            group_item.setExpanded(True)
+            group_item.setToolTip(
+            0,
+            "Files are grouped by content similarity, not confirmed duplicates. "
+            "Similarity does not guarantee that the documents are interchangeable.",
+            )
+            for record in group.members:
+                file_item = QTreeWidgetItem(
+                    group_item,
+                    [
+                        record.name,
+                        format_size(record.size_bytes),
+                        record.extension or "—",
+                        format_date(record.modified_ns),
+                    ],
+                )
+                file_item.setToolTip(0, str(record.path))
+                file_item.setToolTip(1, str(record.path))
+                if not result.analysis.related_groups:
+                    message = (
+                        "Related-file analysis incomplete"
+                        if not result.analysis.related_complete
+                        else "No related files found"
+                    )
+                    empty_item = QTreeWidgetItem(
+                        self.related_tree,
+                        [message, "—", "—", "—"],
+                    )
+                    empty_item.setFlags(
+                        empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable
+                    )
+                elif not result.analysis.related_complete:
+                    warning_item = QTreeWidgetItem(
+                        self.related_tree,
+                        [
+                            "Analysis incomplete — some comparisons were not completed",
+                            "—",
+                            "Warning",
+                            "—",
+                        ],
+                    )
+                    warning_item.setFlags(
+                        warning_item.flags() & ~Qt.ItemFlag.ItemIsSelectable
+                    )
+                    warning_item.setToolTip(
+                    0,
+                    "Some related-file comparisons could not be completed. "
+                    "The displayed groups may not include every possible relationship.",
+                    )
+                # Populate document comparison selectors
+        self.compare_left.clear()
+        self.compare_right.clear()
+
+        self.compare_left.addItem("Select a document...", None)
+        self.compare_right.addItem("Select a document...", None)
+
+        for record in result.records:
+            if (
+                record.comparison_allowed
+                and record.extension in TextExtractionService.SUPPORTED_EXTENSIONS
+            ):
+                self.compare_left.addItem(record.name, record.file_id)
+                self.compare_right.addItem(record.name, record.file_id)
+
+                index_left = self.compare_left.count() - 1
+                index_right = self.compare_right.count() - 1
+
+                self.compare_left.setItemData(
+                    index_left, str(record.path), Qt.ItemDataRole.ToolTipRole
+                )
+                self.compare_right.setItemData(
+                    index_right, str(record.path), Qt.ItemDataRole.ToolTipRole
+                )
         self.files_tree.setSortingEnabled(True)
         issues = result.scan.issues + result.analysis.issues
         for issue in issues:
@@ -670,6 +967,7 @@ class MainWindow(QMainWindow):
         self.tabs.setTabText(0, f"Exact duplicates ({len(result.analysis.exact_groups)})")
         self.tabs.setTabText(1, f"All files ({len(result.records)})")
         self.tabs.setTabText(2, f"Warnings ({len(issues)})")
+        self.tabs.setTabText(3,f"Related files ({len(result.analysis.related_groups)})",)
         self.duplicate_stack.setCurrentIndex(1 if result.analysis.exact_groups else 0)
         self.empty_title.setText("No exact duplicates in this selection.")
         self.empty_note.setText(
@@ -797,12 +1095,17 @@ class MainWindow(QMainWindow):
             )
 
     def closeEvent(self, event) -> None:
-        if self._job is not None:
+        if self._job is not None or self._comparison_job is not None:
             self._close_when_done = True
-            self.cancel_job()
-            event.ignore()
-            return
-        event.accept()
+            if self._job is not None:
+                self.cancel_job()
+                if self._comparison_job is not None:
+                    self._comparison_job.cancel_event.set()
+                    self.status_text.setText("Stopping comparison safely…")
+                
+                event.ignore()
+                return
+            event.accept()
 
 
 def run_app(demo: bool = False, folders: tuple[Path, ...] = ()) -> int:

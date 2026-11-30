@@ -28,6 +28,21 @@ def test_desktop_real_scan_filter_selection_sync_and_avl(qapp, tmp_path):
     try:
         assert window.result is not None
         assert window.result.analysis.related_groups
+        # Verify that related-file analysis is displayed in the UI.
+        related_groups = window.result.analysis.related_groups
+        assert window.related_tree.topLevelItemCount() == len(related_groups)
+        assert window.tabs.tabText(3) == f"Related files ({len(related_groups)})"
+        for position, group in enumerate(related_groups):
+            group_item = window.related_tree.topLevelItem(position)
+            assert group_item.childCount() == len(group.members)
+            assert group_item.text(1) == f"{group.average_similarity:.1%}"
+            # Verify that the UI preserves the newest-first order.
+            displayed_names = [
+                group_item.child(index).text(0)
+                for index in range(group_item.childCount())
+            ]
+            expected_names = [record.name for record in group.members]
+            assert displayed_names == expected_names
         assert window.files_tree.topLevelItemCount() == 6
         assert window.duplicates_tree.topLevelItemCount() == 2
         assert window.avl_tree.topLevelItemCount() == 1
