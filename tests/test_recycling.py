@@ -183,14 +183,18 @@ def test_validation_rejects_protected_location(tmp_path):
         validate_planned_file(plan.files[0], plan.scan_id, policy)
 
 
-def test_windows_adapter_rejects_unsupported_platform(tmp_path):
+def test_windows_adapter_rejects_unsupported_platform(monkeypatch, tmp_path):
     path = tmp_path / "important.txt"
     path.write_text("keep this file", encoding="utf-8")
 
-    adapter = WindowsRecycleBinAdapter()
+    monkeypatch.setattr(
+        adapter,
+        "os",
+        SimpleNamespace(name="posix"),
+    )
 
     with pytest.raises(UnsupportedRecyclingPlatformError):
-        adapter.recycle(path)
+        WindowsRecycleBinAdapter().recycle(path)
 
     assert path.exists()
     assert path.read_text(encoding="utf-8") == "keep this file"
