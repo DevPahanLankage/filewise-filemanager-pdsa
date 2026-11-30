@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import stat
@@ -27,24 +26,18 @@ def validate_planned_file(
 
     try:
         if has_link_ancestor(planned.path):
-            raise RecyclingValidationError(
-                "Symbolic links and reparse points cannot be recycled."
-            )
+            raise RecyclingValidationError("Symbolic links and reparse points cannot be recycled.")
 
         info = planned.path.lstat()
 
         if is_link_or_reparse(planned.path, info):
-            raise RecyclingValidationError(
-                "Symbolic links and reparse points cannot be recycled."
-            )
+            raise RecyclingValidationError("Symbolic links and reparse points cannot be recycled.")
 
         if not stat.S_ISREG(info.st_mode):
             raise RecyclingValidationError("Only regular files can be recycled.")
 
         if policy.excluded(planned.path):
-            raise RecyclingValidationError(
-                "This file is inside a protected or excluded location."
-            )
+            raise RecyclingValidationError("This file is inside a protected or excluded location.")
 
     except OSError as error:
         raise RecyclingValidationError(
@@ -59,6 +52,4 @@ def validate_planned_file(
     )
 
     if current_state != planned.state or info.st_ctime_ns != planned.ctime_ns:
-        raise RecyclingValidationError(
-            "File has changed since the recycling plan was reviewed."
-        )
+        raise RecyclingValidationError("File has changed since the recycling plan was reviewed.")

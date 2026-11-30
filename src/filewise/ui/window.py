@@ -305,7 +305,7 @@ class MainWindow(QMainWindow):
         self.duplicate_stack.addWidget(empty)
         self.duplicates_tree = self._file_tree()
         self.duplicate_stack.addWidget(self.duplicates_tree)
-        
+
         duplicate_actions = QHBoxLayout()
         self.select_older_button = QPushButton("Select older copies")
         self.select_older_button.setObjectName("subtle")
@@ -313,7 +313,7 @@ class MainWindow(QMainWindow):
         duplicate_actions.addStretch()
         duplicate_actions.addWidget(self.select_older_button)
         duplicate_layout.addLayout(duplicate_actions)
-        
+
         duplicate_layout.addWidget(self.duplicate_stack)
 
         self.tabs.addTab(duplicate_page, "Exact duplicates")
@@ -345,12 +345,8 @@ class MainWindow(QMainWindow):
         self.compare_left = QComboBox()
         self.compare_right = QComboBox()
 
-        self.compare_left.currentIndexChanged.connect(
-            self._update_compare_button
-        )
-        self.compare_right.currentIndexChanged.connect(
-            self._update_compare_button
-        )
+        self.compare_left.currentIndexChanged.connect(self._update_compare_button)
+        self.compare_right.currentIndexChanged.connect(self._update_compare_button)
 
         compare_controls.addWidget(label("Original document", "hint"))
         compare_controls.addWidget(self.compare_left, 1)
@@ -384,7 +380,7 @@ class MainWindow(QMainWindow):
         compare_layout.addLayout(compare_results, 1)
 
         self.tabs.addTab(compare_widget, "Compare documents")
-        
+
         layout.addWidget(self.tabs, 1)
         footer = QHBoxLayout()
         self.status_text = label("Ready when you are.", "hint")
@@ -650,14 +646,9 @@ class MainWindow(QMainWindow):
         if self._close_when_done:
             QTimer.singleShot(0, self.close)
 
-    
     @Slot()
     def _start_comparison(self) -> None:
-        if (
-            self.result is None
-            or self._job is not None
-            or self._comparison_job is not None
-        ):
+        if self.result is None or self._job is not None or self._comparison_job is not None:
             return
 
         left_id = self.compare_left.currentData()
@@ -666,17 +657,13 @@ class MainWindow(QMainWindow):
         if left_id is None or right_id is None or left_id == right_id:
             return
 
-        records = {
-            record.file_id: record for record in self.result.records
-        }
+        records = {record.file_id: record for record in self.result.records}
 
         left = records.get(left_id)
         right = records.get(right_id)
 
         if left is None or right is None:
-            self.status_text.setText(
-                "One of the selected documents is no longer available."
-            )
+            self.status_text.setText("One of the selected documents is no longer available.")
             return
 
         self.compare_left_output.clear()
@@ -728,16 +715,12 @@ class MainWindow(QMainWindow):
             self.compare_left_output.appendPlainText(
                 f"--- {heading} (line {block.left_start + 1}) ---"
             )
-            self.compare_left_output.appendPlainText(
-                "".join(block.left_lines) or "—"
-            )
+            self.compare_left_output.appendPlainText("".join(block.left_lines) or "—")
 
             self.compare_right_output.appendPlainText(
                 f"--- {heading} (line {block.right_start + 1}) ---"
             )
-            self.compare_right_output.appendPlainText(
-                "".join(block.right_lines) or "—"
-            )
+            self.compare_right_output.appendPlainText("".join(block.right_lines) or "—")
 
         self.status_pill.setText("Comparison complete")
         self.status_text.setText(
@@ -747,9 +730,7 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def _on_comparison_failed(self, message: str) -> None:
         self.compare_left_output.clear()
-        self.compare_right_output.setPlainText(
-            f"Comparison failed:\n{message}"
-        )
+        self.compare_right_output.setPlainText(f"Comparison failed:\n{message}")
         self.status_pill.setText("Comparison failed")
         self.status_text.setText(
             "The documents could not be compared. Your files were not modified."
@@ -757,14 +738,10 @@ class MainWindow(QMainWindow):
 
     @Slot()
     def _on_comparison_cancelled(self) -> None:
-        self.compare_right_output.setPlainText(
-            "Document comparison was cancelled."
-        )
+        self.compare_right_output.setPlainText("Document comparison was cancelled.")
         self.status_pill.setText("Comparison cancelled")
-        self.status_text.setText(
-            "Comparison cancelled. Your files were not modified."
-        )
-    
+        self.status_text.setText("Comparison cancelled. Your files were not modified.")
+
     @Slot()
     def _on_comparison_finished(self) -> None:
         job = self._comparison_job
@@ -799,7 +776,7 @@ class MainWindow(QMainWindow):
             self._recycling_job.cancel_event.set()
             self.cancel_button.setEnabled(False)
             self.status_text.setText("Stopping recycling safely…")
-    
+
     def _update_controls(self) -> None:
         busy = (
             self._job is not None
@@ -856,7 +833,7 @@ class MainWindow(QMainWindow):
             and self._comparison_job is None
         )
         self.compare_button.setEnabled(can_compare)
-    
+
     def _render_results(self) -> None:
         assert self.result is not None
         result = self.result
@@ -918,9 +895,9 @@ class MainWindow(QMainWindow):
             )
             group_item.setExpanded(True)
             group_item.setToolTip(
-            0,
-            "Files are grouped by content similarity, not confirmed duplicates. "
-            "Similarity does not guarantee that the documents are interchangeable.",
+                0,
+                "Files are grouped by content similarity, not confirmed duplicates. "
+                "Similarity does not guarantee that the documents are interchangeable.",
             )
             for record in group.members:
                 file_item = QTreeWidgetItem(
@@ -944,9 +921,7 @@ class MainWindow(QMainWindow):
                         self.related_tree,
                         [message, "—", "—", "—"],
                     )
-                    empty_item.setFlags(
-                        empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable
-                    )
+                    empty_item.setFlags(empty_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                 elif not result.analysis.related_complete:
                     warning_item = QTreeWidgetItem(
                         self.related_tree,
@@ -957,13 +932,11 @@ class MainWindow(QMainWindow):
                             "—",
                         ],
                     )
-                    warning_item.setFlags(
-                        warning_item.flags() & ~Qt.ItemFlag.ItemIsSelectable
-                    )
+                    warning_item.setFlags(warning_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
                     warning_item.setToolTip(
-                    0,
-                    "Some related-file comparisons could not be completed. "
-                    "The displayed groups may not include every possible relationship.",
+                        0,
+                        "Some related-file comparisons could not be completed. "
+                        "The displayed groups may not include every possible relationship.",
                     )
                 # Populate document comparison selectors
         self.compare_left.clear()
@@ -996,7 +969,10 @@ class MainWindow(QMainWindow):
         self.tabs.setTabText(0, f"Exact duplicates ({len(result.analysis.exact_groups)})")
         self.tabs.setTabText(1, f"All files ({len(result.records)})")
         self.tabs.setTabText(2, f"Warnings ({len(issues)})")
-        self.tabs.setTabText(3,f"Related files ({len(result.analysis.related_groups)})",)
+        self.tabs.setTabText(
+            3,
+            f"Related files ({len(result.analysis.related_groups)})",
+        )
         self.duplicate_stack.setCurrentIndex(1 if result.analysis.exact_groups else 0)
         self.empty_title.setText("No exact duplicates in this selection.")
         self.empty_note.setText(
@@ -1070,29 +1046,25 @@ class MainWindow(QMainWindow):
     def _select_older_copies(self) -> None:
         if not self.result or not self.result.analysis.exact_groups:
             return
-        
+
         older_file_ids = set()
-        
+
         for group in self.result.analysis.exact_groups:
             newest = max(record.modified_ns for record in group.members)
-            
+
             for record in group.members:
                 if record.modified_ns < newest:
                     older_file_ids.add(record.file_id)
-                    
+
         self._syncing = True
         self._selected.clear()
         self._selected.update(older_file_ids)
-        
+
         for file_id, items in self._file_items.items():
-            state = (
-                Qt.CheckState.Checked
-                if file_id in older_file_ids
-                else Qt.CheckState.Unchecked
-            )
+            state = Qt.CheckState.Checked if file_id in older_file_ids else Qt.CheckState.Unchecked
             for item in items:
                 item.setCheckState(0, state)
-            
+
         self._syncing = False
         self._update_selection_text()
 
@@ -1106,7 +1078,6 @@ class MainWindow(QMainWindow):
         self._syncing = False
         self._update_selection_text()
 
-    
     @Slot()
     def _review_recycling(self) -> None:
         if self.result is None or not self._selected:
@@ -1115,10 +1086,7 @@ class MainWindow(QMainWindow):
         catalog = self.result.scan.catalog
 
         try:
-            records = tuple(
-                catalog.get(file_id)
-                for file_id in sorted(self._selected)
-            )
+            records = tuple(catalog.get(file_id) for file_id in sorted(self._selected))
             plan = RecyclingPlan.create(
                 catalog.scan_id,
                 catalog.revision,
@@ -1131,7 +1099,7 @@ class MainWindow(QMainWindow):
                 f"Your selection needs to be reviewed again.\n\n{error}",
             )
             return
-        
+
         total_size = sum(record.size_bytes for record in records)
 
         dialog = QDialog(self)
@@ -1178,9 +1146,7 @@ class MainWindow(QMainWindow):
         file_layout = QVBoxLayout(file_container)
 
         for record in records:
-            item = QLabel(
-                f"{record.name} — {format_size(record.size_bytes)}"
-            )
+            item = QLabel(f"{record.name} — {format_size(record.size_bytes)}")
             item.setWordWrap(True)
             file_layout.addWidget(item)
 
@@ -1204,7 +1170,7 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        
+
         self._recycling_job = RecyclingJob(
             plan,
             catalog,
@@ -1212,31 +1178,19 @@ class MainWindow(QMainWindow):
             parent=self,
         )
 
-        self._recycling_job.completed.connect(
-            self._on_recycling_completed
-        )
-        self._recycling_job.cancelled.connect(
-            self._on_recycling_cancelled
-        )        
-        self._recycling_job.failed.connect(
-            self._on_recycling_failed
-        )
-        self._recycling_job.finished.connect(
-            self._on_recycling_finished
-        )
+        self._recycling_job.completed.connect(self._on_recycling_completed)
+        self._recycling_job.cancelled.connect(self._on_recycling_cancelled)
+        self._recycling_job.failed.connect(self._on_recycling_failed)
+        self._recycling_job.finished.connect(self._on_recycling_finished)
 
         self.status_pill.setText("Recycling files…")
-        self.status_text.setText(
-            "Moving reviewed files to the Windows Recycle Bin…"
-        )
+        self.status_text.setText("Moving reviewed files to the Windows Recycle Bin…")
         self.progress_bar.setRange(0, 0)
         self.progress_bar.show()
 
         self._update_controls()
         self._recycling_job.start()
 
-
-    
     @Slot(object)
     def _show_recycling_message(
         self,
@@ -1271,9 +1225,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(dialog)
 
         heading = QLabel(heading_text)
-        heading.setStyleSheet(
-            "font-size: 18px; font-weight: bold;"
-        )
+        heading.setStyleSheet("font-size: 18px; font-weight: bold;")
         layout.addWidget(heading)
 
         details_label = QLabel(details)
@@ -1295,18 +1247,15 @@ class MainWindow(QMainWindow):
         layout.addWidget(close_button)
 
         dialog.exec()
+
     def _on_recycling_completed(self, result: RecyclingResult) -> None:
         self._last_recycling_result = result
 
         self.status_pill.setText("Recycling complete")
-        self.status_text.setText(
-            f"{result.recycled_count} recycled · "
-            f"{result.failed_count} failed"
-        )
+        self.status_text.setText(f"{result.recycled_count} recycled · {result.failed_count} failed")
 
         details = "\n".join(
-            f"{outcome.status.value.upper()}: "
-            f"{outcome.path.name} — {outcome.message}"
+            f"{outcome.status.value.upper()}: {outcome.path.name} — {outcome.message}"
             for outcome in result.outcomes
         )
 
@@ -1319,7 +1268,7 @@ class MainWindow(QMainWindow):
                 f"{details}"
             ),
         )
-    
+
     @Slot(object)
     def _on_recycling_cancelled(self, result: RecyclingResult) -> None:
         self._last_recycling_result = result
@@ -1332,8 +1281,7 @@ class MainWindow(QMainWindow):
         )
 
         details = "\n".join(
-            f"{outcome.status.value.upper()}: "
-            f"{outcome.path.name} — {outcome.message}"
+            f"{outcome.status.value.upper()}: {outcome.path.name} — {outcome.message}"
             for outcome in result.outcomes
         )
 
@@ -1348,15 +1296,13 @@ class MainWindow(QMainWindow):
             ),
         )
 
-    
     @Slot(str)
     def _on_recycling_failed(self, message: str) -> None:
         self._last_recycling_result = None
 
         self.status_pill.setText("Recycling failed")
         self.status_text.setText(
-            "The recycling operation could not be completed. "
-            "Check the error message."
+            "The recycling operation could not be completed. Check the error message."
         )
 
         self._show_recycling_message(
@@ -1365,7 +1311,6 @@ class MainWindow(QMainWindow):
             message,
         )
 
-    
     @Slot()
     def _on_recycling_finished(self) -> None:
         job = self._recycling_job
@@ -1387,9 +1332,6 @@ class MainWindow(QMainWindow):
 
         if result is not None and result.recycled_count > 0:
             self._start_job(None)
-
-
-
 
     def _update_selection_text(self) -> None:
         size = 0

@@ -34,6 +34,7 @@ def create_records(tmp_path):
 
     return result.catalog, result.catalog.query()
 
+
 def test_plan_captures_selected_file_states(tmp_path):
     catalog, records = create_records(tmp_path)
 
@@ -103,6 +104,7 @@ def test_plan_is_immutable(tmp_path):
     with pytest.raises(FrozenInstanceError):
         plan.catalog_revision = 100
 
+
 def create_plan(tmp_path):
     catalog, records = create_records(tmp_path)
     plan = RecyclingPlan.create(
@@ -166,9 +168,7 @@ def test_validation_rejects_protected_location(tmp_path):
     path = protected / "important.txt"
     path.write_text("important", encoding="utf-8")
 
-    catalog = ScanService(
-        ScanPolicy(protected_roots=())
-    ).scan(ScanOptions((protected,))).catalog
+    catalog = ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((protected,))).catalog
 
     record = catalog.query()[0]
     plan = RecyclingPlan.create(
@@ -181,6 +181,8 @@ def test_validation_rejects_protected_location(tmp_path):
 
     with pytest.raises(RecyclingValidationError, match="protected"):
         validate_planned_file(plan.files[0], plan.scan_id, policy)
+
+
 def test_windows_adapter_rejects_unsupported_platform(tmp_path):
     path = tmp_path / "important.txt"
     path.write_text("keep this file", encoding="utf-8")
@@ -192,6 +194,7 @@ def test_windows_adapter_rejects_unsupported_platform(tmp_path):
 
     assert path.exists()
     assert path.read_text(encoding="utf-8") == "keep this file"
+
 
 def test_windows_adapter_calls_send2trash(monkeypatch, tmp_path):
     path = tmp_path / "important.txt"
@@ -235,6 +238,7 @@ def test_windows_adapter_reports_recycling_failure(monkeypatch, tmp_path):
     assert path.exists()
     assert path.read_text(encoding="utf-8") == "keep this file"
 
+
 def test_service_rejects_changed_catalogue(tmp_path):
     catalog, plan, _ = create_plan(tmp_path)
 
@@ -246,6 +250,8 @@ def test_service_rejects_changed_catalogue(tmp_path):
 
     with pytest.raises(RecyclingPlanError):
         service.recycle(plan, catalog)
+
+
 def test_service_recycles_file_and_updates_catalogue(tmp_path):
     catalog, plan, planned = create_plan(tmp_path)
     recycled_paths = []
@@ -268,6 +274,8 @@ def test_service_recycles_file_and_updates_catalogue(tmp_path):
     with pytest.raises(KeyError):
         catalog.get(planned.file_id)
     assert planned.path.exists()
+
+
 def test_service_keeps_catalogue_entry_when_recycling_fails(tmp_path):
     catalog, plan, planned = create_plan(tmp_path)
 
@@ -287,6 +295,8 @@ def test_service_keeps_catalogue_entry_when_recycling_fails(tmp_path):
     assert result.outcomes[0].status is RecyclingStatus.FAILED
     assert catalog.get(planned.file_id) == catalog.query()[0]
     assert planned.path.exists()
+
+
 def test_service_cancellation_keeps_files_untouched(tmp_path):
     catalog, plan, planned = create_plan(tmp_path)
     cancel = Event()
@@ -308,6 +318,8 @@ def test_service_cancellation_keeps_files_untouched(tmp_path):
     assert result.recycled_count == 0
     assert planned.path.exists()
     assert catalog.get(planned.file_id) == catalog.query()[0]
+
+
 def test_service_preserves_partial_results_when_cancelled(tmp_path):
     catalog, records = create_records(tmp_path)
     plan = RecyclingPlan.create(

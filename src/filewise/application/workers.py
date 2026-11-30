@@ -73,6 +73,7 @@ class ScanJob(QThread):
             logger.exception("FileWise job failed")
             self.failed.emit(str(error) or type(error).__name__)
 
+
 class ComparisonJob(QThread):
     progress = Signal(object)
     completed = Signal(object)
@@ -107,6 +108,7 @@ class ComparisonJob(QThread):
             logger.exception("Document comparison failed")
             self.failed.emit(str(error) or type(error).__name__)
 
+
 class RecyclingJob(QThread):
     progress = Signal(object)
     completed = Signal(object)
@@ -125,9 +127,7 @@ class RecyclingJob(QThread):
         self.cancel_event = Event()
         self.plan = plan
         self.catalog = catalog
-        self.service = service or RecyclingService(
-            policy=policy or ScanPolicy()
-        )
+        self.service = service or RecyclingService(policy=policy or ScanPolicy())
 
     def run(self) -> None:
         try:

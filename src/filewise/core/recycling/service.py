@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -43,24 +42,15 @@ class RecyclingResult:
 
     @property
     def recycled_count(self) -> int:
-        return sum(
-            outcome.status is RecyclingStatus.RECYCLED
-            for outcome in self.outcomes
-        )
+        return sum(outcome.status is RecyclingStatus.RECYCLED for outcome in self.outcomes)
 
     @property
     def failed_count(self) -> int:
-        return sum(
-            outcome.status is RecyclingStatus.FAILED
-            for outcome in self.outcomes
-        )
+        return sum(outcome.status is RecyclingStatus.FAILED for outcome in self.outcomes)
 
     @property
     def cancelled_count(self) -> int:
-        return sum(
-            outcome.status is RecyclingStatus.CANCELLED
-            for outcome in self.outcomes
-        )
+        return sum(outcome.status is RecyclingStatus.CANCELLED for outcome in self.outcomes)
 
 
 class RecyclingPlanError(ValueError):
@@ -88,9 +78,7 @@ class RecyclingService:
             raise RecyclingPlanError("The scan has changed. Review the files again.")
 
         if catalog.revision != plan.catalog_revision:
-            raise RecyclingPlanError(
-                "The catalogue has changed. Create a new recycling review."
-            )
+            raise RecyclingPlanError("The catalogue has changed. Create a new recycling review.")
 
         expected_revision = plan.catalog_revision
         outcomes: list[RecyclingFileResult] = []
@@ -114,10 +102,7 @@ class RecyclingService:
                     cancelled=True,
                 )
 
-            if (
-                catalog.scan_id != plan.scan_id
-                or catalog.revision != expected_revision
-            ):
+            if catalog.scan_id != plan.scan_id or catalog.revision != expected_revision:
                 outcomes.extend(
                     RecyclingFileResult(
                         file_id=item.file_id,
@@ -178,10 +163,7 @@ class RecyclingService:
                 expected_revision += 1
                 message = "File moved to the Recycle Bin."
             else:
-                message = (
-                    "File was recycled, but its catalogue entry "
-                    "could not be removed."
-                )
+                message = "File was recycled, but its catalogue entry could not be removed."
 
             outcomes.append(
                 RecyclingFileResult(

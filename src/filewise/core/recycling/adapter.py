@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import os
@@ -23,9 +22,7 @@ class WindowsRecycleBinAdapter:
             )
 
         if not path.is_absolute():
-            raise RecyclingAdapterError(
-                "The file path must be absolute."
-            )
+            raise RecyclingAdapterError("The file path must be absolute.")
 
         try:
             from send2trash import send2trash

@@ -1,4 +1,3 @@
-
 from threading import Event
 
 import pytest
@@ -38,6 +37,7 @@ def test_comparison_identifies_added_lines(tmp_path):
     assert added_blocks
     assert "New line\n" in added_blocks[0].right_lines
 
+
 def test_comparison_identifies_removed_lines(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
@@ -58,12 +58,11 @@ def test_comparison_identifies_removed_lines(tmp_path):
     assert result.complete
     assert not result.issues
 
-    removed_blocks = [
-        block for block in result.blocks if block.kind == "removed"
-    ]
+    removed_blocks = [block for block in result.blocks if block.kind == "removed"]
 
     assert removed_blocks
     assert "Goodbye\n" in removed_blocks[0].left_lines
+
 
 def test_comparison_identifies_changed_lines(tmp_path):
     original = tmp_path / "original.txt"
@@ -85,13 +84,12 @@ def test_comparison_identifies_changed_lines(tmp_path):
     assert result.complete
     assert not result.issues
 
-    changed_blocks = [
-        block for block in result.blocks if block.kind == "changed"
-    ]
+    changed_blocks = [block for block in result.blocks if block.kind == "changed"]
 
     assert changed_blocks
     assert "Project status: pending\n" in changed_blocks[0].left_lines
     assert "Project status: completed\n" in changed_blocks[0].right_lines
+
 
 def test_comparison_identifies_equal_documents(tmp_path):
     original = tmp_path / "original.txt"
@@ -118,12 +116,10 @@ def test_comparison_identifies_equal_documents(tmp_path):
 
     assert all(block.kind == "equal" for block in result.blocks)
 
-    compared_text = "".join(
-        line
-        for block in result.blocks
-        for line in block.right_lines
-    )
+    compared_text = "".join(line for block in result.blocks for line in block.right_lines)
     assert compared_text == content
+
+
 def test_comparison_handles_unsupported_file_type(tmp_path):
     original = tmp_path / "original.txt"
     unsupported = tmp_path / "image.png"
@@ -143,6 +139,8 @@ def test_comparison_handles_unsupported_file_type(tmp_path):
     assert not result.complete
     assert result.blocks == ()
     assert any(issue.code == "unsupported" for issue in result.issues)
+
+
 def test_comparison_handles_diff_line_limit(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
@@ -154,9 +152,7 @@ def test_comparison_handles_diff_line_limit(tmp_path):
     snapshot = scanner.scan(ScanOptions((tmp_path,))).catalog.snapshot()
     records = {record.name: record for record in snapshot.records}
 
-    service = ComparisonService(
-        AnalysisOptions(max_diff_lines=2)
-    )
+    service = ComparisonService(AnalysisOptions(max_diff_lines=2))
 
     result = service.compare(
         records["original.txt"],
@@ -166,6 +162,8 @@ def test_comparison_handles_diff_line_limit(tmp_path):
     assert not result.complete
     assert result.blocks == ()
     assert any(issue.code == "resource_limit" for issue in result.issues)
+
+
 def test_comparison_respects_cancellation(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
