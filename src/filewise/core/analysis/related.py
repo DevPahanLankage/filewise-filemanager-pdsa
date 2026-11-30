@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import hashlib
@@ -40,37 +39,28 @@ class RelatedGroupService:
             record
             for record in snapshot.records
             if record.comparison_allowed
-            and record.extension
-            in self.text_extractor.SUPPORTED_EXTENSIONS
+            and record.extension in self.text_extractor.SUPPORTED_EXTENSIONS
         ]
 
         image_records = [
             record
             for record in snapshot.records
             if record.comparison_allowed
-            and record.extension
-            in self.image_hasher.SUPPORTED_EXTENSIONS
+            and record.extension in self.image_hasher.SUPPORTED_EXTENSIONS
         ]
 
         text_contents: dict[str, str] = {}
 
         for record in text_records:
             try:
-                text_contents[record.file_id] = (
-                    self.text_extractor.extract(record)
-                )
+                text_contents[record.file_id] = self.text_extractor.extract(record)
             except (OSError, ValueError) as error:
-                issues.append(
-                    Issue(record.path, "unreadable", str(error))
-                )
+                issues.append(Issue(record.path, "unreadable", str(error)))
 
         text_scores: dict[tuple[str, str], float] = {}
 
         for first, second in combinations(text_records, 2):
-            if (
-                first.file_id not in text_contents
-                or second.file_id not in text_contents
-            ):
+            if first.file_id not in text_contents or second.file_id not in text_contents:
                 continue
 
             score = self.text_similarity.compare(
@@ -93,21 +83,14 @@ class RelatedGroupService:
 
         for record in image_records:
             try:
-                image_hashes[record.file_id] = (
-                    self.image_hasher.hash_image(record)
-                )
+                image_hashes[record.file_id] = self.image_hasher.hash_image(record)
             except (OSError, ValueError) as error:
-                issues.append(
-                    Issue(record.path, "unreadable", str(error))
-                )
+                issues.append(Issue(record.path, "unreadable", str(error)))
 
         image_scores: dict[tuple[str, str], float] = {}
 
         for first, second in combinations(image_records, 2):
-            if (
-                first.file_id not in image_hashes
-                or second.file_id not in image_hashes
-            ):
+            if first.file_id not in image_hashes or second.file_id not in image_hashes:
                 continue
 
             score = self.image_hasher.similarity(
@@ -150,10 +133,7 @@ class RelatedGroupService:
         if not scores:
             return []
 
-        parent = {
-            record.file_id: record.file_id
-            for record in records
-        }
+        parent = {record.file_id: record.file_id for record in records}
 
         def find(file_id: str) -> str:
             while parent[file_id] != file_id:
@@ -190,19 +170,12 @@ class RelatedGroupService:
                 )
             )
 
-            member_ids = sorted(
-                record.file_id for record in members
-            )
+            member_ids = sorted(record.file_id for record in members)
 
             group_scores = [
-                scores[(first, second)]
-                if (first, second) in scores
-                else scores[(second, first)]
+                scores[(first, second)] if (first, second) in scores else scores[(second, first)]
                 for first, second in combinations(member_ids, 2)
-                if (
-                    (first, second) in scores
-                    or (second, first) in scores
-                )
+                if ((first, second) in scores or (second, first) in scores)
             ]
 
             if not group_scores:
@@ -210,9 +183,7 @@ class RelatedGroupService:
 
             average = sum(group_scores) / len(group_scores)
 
-            group_hash = hashlib.sha256(
-                "|".join(member_ids).encode("utf-8")
-            ).hexdigest()[:16]
+            group_hash = hashlib.sha256("|".join(member_ids).encode("utf-8")).hexdigest()[:16]
 
             groups.append(
                 RelatedGroup(

@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pytest
@@ -15,9 +14,7 @@ from filewise.core.scanning.scanner import ScanService
 
 
 def scan(root: Path):
-    return ScanService(ScanPolicy(protected_roots=())).scan(
-        ScanOptions((root,))
-    ).catalog
+    return ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((root,))).catalog
 
 
 def test_extracts_utf8_text_file(tmp_path):

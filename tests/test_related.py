@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -10,9 +9,7 @@ from filewise.core.scanning.scanner import ScanService
 
 
 def scan(root: Path):
-    return ScanService(ScanPolicy(protected_roots=())).scan(
-        ScanOptions((root,))
-    ).catalog
+    return ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((root,))).catalog
 
 
 def create_image(path: Path):
@@ -40,10 +37,7 @@ def test_similar_text_files_are_grouped(tmp_path):
 
     result = RelatedGroupService().analyze(scan(tmp_path).snapshot())
 
-    groups = [
-        group for group in result.related_groups
-        if group.similarity_type == "text"
-    ]
+    groups = [group for group in result.related_groups if group.similarity_type == "text"]
 
     assert len(groups) == 1
     assert {record.name for record in groups[0].members} == {"a.txt", "b.txt"}
@@ -57,15 +51,10 @@ def test_similar_images_are_grouped(tmp_path):
 
     result = RelatedGroupService().analyze(scan(tmp_path).snapshot())
 
-    groups = [
-        group for group in result.related_groups
-        if group.similarity_type == "image"
-    ]
+    groups = [group for group in result.related_groups if group.similarity_type == "image"]
 
     assert len(groups) == 1
-    assert {record.name for record in groups[0].members} == {
-        "original.png", "resized.png"
-    }
+    assert {record.name for record in groups[0].members} == {"original.png", "resized.png"}
 
 
 def test_unrelated_files_are_not_grouped(tmp_path):
@@ -99,6 +88,4 @@ def test_related_group_has_valid_similarity_scores(tmp_path):
     group = result.related_groups[0]
 
     assert 0.0 <= group.average_similarity <= 1.0
-    assert group.recommended_file_id in {
-        record.file_id for record in group.members
-    }
+    assert group.recommended_file_id in {record.file_id for record in group.members}
