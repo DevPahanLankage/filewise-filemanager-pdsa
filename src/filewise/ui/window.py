@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import QDate, Qt, QTimer, QUrl, Slot
@@ -81,7 +81,16 @@ def format_size(size: int) -> str:
 def format_date(timestamp_ns: int | None) -> str:
     if timestamp_ns is None:
         return "Unavailable"
-    return datetime.fromtimestamp(timestamp_ns / 1_000_000_000).strftime("%d %b %Y, %H:%M")
+    try:
+        return datetime.fromtimestamp(timestamp_ns / 1_000_000_000).strftime("%d %b %Y, %H:%M")
+    except (OSError, OverflowError, ValueError):
+        # Windows local-time conversion rejects some valid filesystem dates.
+        # Preserve their UTC value rather than failing the whole results view.
+        try:
+            value = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(microseconds=timestamp_ns // 1000)
+            return value.strftime("%d %b %Y, %H:%M UTC")
+        except (OverflowError, ValueError):
+            return "Unavailable"
 
 
 def label(text: str, name: str = "", wrap: bool = False) -> QLabel:
@@ -628,7 +637,7 @@ class MainWindow(QMainWindow):
             return
         try:
             query = self._query()
-        except ValueError as error:
+        except (ValueError, OSError, OverflowError) as error:
             QMessageBox.warning(self, "Check your filters", str(error))
             return
         self._job = ScanJob(
@@ -682,7 +691,7 @@ class MainWindow(QMainWindow):
         )
         try:
             filters_match = self._query() == result.query
-        except ValueError:
+        except (ValueError, OSError, OverflowError):
             filters_match = False
         self.scope_note.setText(
             "Showing matches within the applied filters."

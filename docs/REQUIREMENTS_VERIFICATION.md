@@ -35,10 +35,15 @@ history, accounts, or automatic deletion to the proposal.
 .\.venv\Scripts\python.exe -m filewise --self-check
 .\.venv\Scripts\python.exe -m filewise --analysis-demo
 .\.venv\Scripts\python.exe -m filewise --avl-demo
+.\.venv\Scripts\python.exe scripts/audit_project.py --output artifacts/audit/extended-audit.json
 ```
 
 The normal suite uses a test-only move adapter for recycling and never recycles
 real user documents. The permanent-delete veto test mocks the Windows operation.
+The independent audit script uses generated temporary fixtures only: mixed AVL
+operations and range checks against a separate reference, 1,002-file discovery
+and byte-verified duplicate groups, catalog queries/removals, malformed formats,
+and reconstruction of both sides of document differences. It never recycles.
 For a real native operation on one freshly created disposable fixture only:
 
 ```powershell

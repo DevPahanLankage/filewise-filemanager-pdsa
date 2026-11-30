@@ -15,8 +15,13 @@ Confirm the language and submission rules against the full coursework brief.
 | Owner | Module responsibility | Next action |
 | --- | --- | --- |
 | Pahan / Phase 1 | `contracts`, `core/scanning`, `core/indexing`, scanning UI and worker infrastructure | Run the demo, study AVL operations, verify the coursework rubric and scanning policies. |
-| Teammate 2 / Phase 2 | `core/analysis` | Backend complete with documented coverage and limits; maintain the analysis contracts and regression tests. |
-| Teammate 3 / Phase 3 | Results/comparison UI, application coordination, recycling and distribution | Complete; maintain the portable build, workflow tests, and review/confirmation behavior. |
+| Binuka / Phase 2 | `core/analysis` | Backend complete with documented coverage and limits; maintain the analysis contracts and regression tests. |
+| Nleesha / Phase 3 | Results/comparison UI, application coordination, recycling and distribution | Complete; maintain the portable build, workflow tests, and review/confirmation behavior. |
+
+These are phase responsibilities, following the team's allocation. The initial
+Phase 2 and Phase 3 changes were followed by shared integration and corrections
+under Pahan's repository, with coding-assistant support. They should not be read
+as claims of sole authorship of every line in each final module.
 
 The exact-match baseline is already implemented. Teammate 2 should extend it rather
 than create a second scanner or competing duplicate pipeline. The initial results

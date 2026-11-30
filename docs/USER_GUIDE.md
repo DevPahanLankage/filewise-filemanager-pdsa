@@ -27,6 +27,9 @@ related document group. It never overwrites your existing files.
 Dates in the filter refer to modification time and include both selected calendar
 days. Size controls use binary MB. Changing filters requires **Apply filters**;
 scan again to discover new or modified files.
+Historical dates that Windows cannot format locally are shown with an explicit
+UTC label. Dates outside Python's calendar range are shown as unavailable.
+An unrepresentable date filter produces a warning before any scan starts.
 Scan settings collapse after completion to leave room for results. Click
 **Show scan settings** to change folders or filters again.
 

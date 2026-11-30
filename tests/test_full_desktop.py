@@ -245,3 +245,46 @@ def test_numeric_sorting_and_filtered_selection_size(qapp, tmp_path):
         assert format_size(expected) in window.selection_text.text()
     finally:
         window.close()
+
+
+def test_historical_file_date_does_not_break_results(qapp, tmp_path):
+    import os
+
+    from filewise.application.workers import JobResult
+    from filewise.contracts.models import ScanOptions
+    from filewise.core.analysis.service import AnalysisService
+
+    path = tmp_path / "historical.txt"
+    path.write_text("A historical document", encoding="utf-8")
+    os.utime(path, ns=(-1_000_000_000, -1_000_000_000))
+    scan = ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((tmp_path,)))
+    snapshot = scan.catalog.snapshot()
+    window = MainWindow()
+    try:
+        window._on_completed(
+            JobResult(scan, snapshot.records, AnalysisService().analyze(snapshot), 0)
+        )
+        assert window.files_tree.topLevelItemCount() == 1
+        assert "1969" in window.files_tree.topLevelItem(0).text(2) or "1970" in (
+            window.files_tree.topLevelItem(0).text(2)
+        )
+    finally:
+        window.close()
+
+
+def test_extreme_date_filter_is_reported_without_starting_worker(qapp, tmp_path, monkeypatch):
+    from PySide6.QtCore import QDate
+    from PySide6.QtWidgets import QMessageBox
+
+    window = MainWindow()
+    warnings = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: warnings.append(args[2]))
+    try:
+        window.add_folder(tmp_path)
+        window.use_dates.setChecked(True)
+        window.date_to.setDate(QDate(9999, 12, 31))
+        window.start_scan()
+        assert window._job is None
+        assert warnings
+    finally:
+        window.close()
