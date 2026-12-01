@@ -38,8 +38,7 @@ def test_desktop_real_scan_filter_selection_sync_and_avl(qapp, tmp_path):
             assert group_item.text(1) == f"{group.average_similarity:.1%}"
             # Verify that the UI preserves the newest-first order.
             displayed_names = [
-                group_item.child(index).text(0)
-                for index in range(group_item.childCount())
+                group_item.child(index).text(0) for index in range(group_item.childCount())
             ]
             expected_names = [record.name for record in group.members]
             assert displayed_names == expected_names
@@ -86,9 +85,7 @@ def test_select_older_copies(qapp, tmp_path):
             record.file_id
             for group in groups
             for record in group.members
-            if record.modified_ns < max(
-                member.modified_ns for member in group.members
-            )
+            if record.modified_ns < max(member.modified_ns for member in group.members)
         }
 
         # Make sure the test data contains at least one older copy.
@@ -97,9 +94,7 @@ def test_select_older_copies(qapp, tmp_path):
         # Select a file first, to verify the button replaces the old selection.
         first_group = groups[0]
         newest_record = max(first_group.members, key=lambda r: r.modified_ns)
-        window._file_items[newest_record.file_id][0].setCheckState(
-            0, Qt.CheckState.Checked
-        )
+        window._file_items[newest_record.file_id][0].setCheckState(0, Qt.CheckState.Checked)
 
         QTest.mouseClick(
             window.select_older_button,
@@ -111,18 +106,14 @@ def test_select_older_copies(qapp, tmp_path):
         # Check that selection is consistent in both file trees.
         for file_id, items in window._file_items.items():
             expected_state = (
-                Qt.CheckState.Checked
-                if file_id in expected_older_ids
-                else Qt.CheckState.Unchecked
+                Qt.CheckState.Checked if file_id in expected_older_ids else Qt.CheckState.Unchecked
             )
-            assert all(
-                item.checkState(0) == expected_state
-                for item in items
-            )
+            assert all(item.checkState(0) == expected_state for item in items)
 
     finally:
         window.close()
         qapp.processEvents()
+
 
 def test_close_cancels_worker_before_destroying_window(qapp, tmp_path):
     class WaitingScanner:

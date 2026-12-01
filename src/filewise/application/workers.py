@@ -15,6 +15,10 @@ from filewise.contracts.models import (
 )
 from filewise.core.analysis.comparison import ComparisonService
 from filewise.core.analysis.service import AnalysisService
+from filewise.core.indexing.catalog import FileCatalog
+from filewise.core.recycling.plan import RecyclingPlan
+from filewise.core.recycling.service import RecyclingService
+from filewise.core.scanning.policy import ScanPolicy
 from filewise.core.scanning.scanner import ScanOptions, ScanResult, ScanService
 
 logger = logging.getLogger(__name__)
@@ -69,6 +73,7 @@ class ScanJob(QThread):
             logger.exception("FileWise job failed")
             self.failed.emit(str(error) or type(error).__name__)
 
+
 class ComparisonJob(QThread):
     progress = Signal(object)
     completed = Signal(object)
@@ -101,4 +106,42 @@ class ComparisonJob(QThread):
             self.cancelled.emit()
         except Exception as error:
             logger.exception("Document comparison failed")
+            self.failed.emit(str(error) or type(error).__name__)
+
+
+class RecyclingJob(QThread):
+    progress = Signal(object)
+    completed = Signal(object)
+    cancelled = Signal(object)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        plan: RecyclingPlan,
+        catalog: FileCatalog,
+        policy: ScanPolicy | None = None,
+        service: RecyclingService | None = None,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.cancel_event = Event()
+        self.plan = plan
+        self.catalog = catalog
+        self.service = service or RecyclingService(policy=policy or ScanPolicy())
+
+    def run(self) -> None:
+        try:
+            result = self.service.recycle(
+                self.plan,
+                self.catalog,
+                self.cancel_event,
+            )
+
+            if result.cancelled:
+                self.cancelled.emit(result)
+            else:
+                self.completed.emit(result)
+
+        except Exception as error:
+            logger.exception("FileWise recycling job failed")
             self.failed.emit(str(error) or type(error).__name__)
