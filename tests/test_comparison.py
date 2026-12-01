@@ -16,8 +16,8 @@ def test_comparison_identifies_added_lines(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
 
-    original.write_text("Hello\nWorld\n", encoding="utf-8")
-    updated.write_text("Hello\nWorld\nNew line\n", encoding="utf-8")
+    original.write_text("Hello\nWorld\n", encoding="utf-8", newline="\n")
+    updated.write_text("Hello\nWorld\nNew line\n", encoding="utf-8", newline="\n")
 
     scanner = ScanService(ScanPolicy(protected_roots=()))
     snapshot = scanner.scan(ScanOptions((tmp_path,))).catalog.snapshot()
@@ -42,8 +42,8 @@ def test_comparison_identifies_removed_lines(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
 
-    original.write_text("Hello\nWorld\nGoodbye\n", encoding="utf-8")
-    updated.write_text("Hello\nWorld\n", encoding="utf-8")
+    original.write_text("Hello\nWorld\nGoodbye\n", encoding="utf-8", newline="\n")
+    updated.write_text("Hello\nWorld\n", encoding="utf-8", newline="\n")
 
     scanner = ScanService(ScanPolicy(protected_roots=()))
     snapshot = scanner.scan(ScanOptions((tmp_path,))).catalog.snapshot()
@@ -68,8 +68,8 @@ def test_comparison_identifies_changed_lines(tmp_path):
     original = tmp_path / "original.txt"
     updated = tmp_path / "updated.txt"
 
-    original.write_text("Project status: pending\n", encoding="utf-8")
-    updated.write_text("Project status: completed\n", encoding="utf-8")
+    original.write_text("Project status: pending\n", encoding="utf-8", newline="\n")
+    updated.write_text("Project status: completed\n", encoding="utf-8", newline="\n")
 
     scanner = ScanService(ScanPolicy(protected_roots=()))
     snapshot = scanner.scan(ScanOptions((tmp_path,))).catalog.snapshot()
@@ -97,8 +97,8 @@ def test_comparison_identifies_equal_documents(tmp_path):
 
     content = "FileWise comparison test\nEverything is unchanged\n"
 
-    original.write_text(content, encoding="utf-8")
-    duplicate.write_text(content, encoding="utf-8")
+    original.write_text(content, encoding="utf-8", newline="\n")
+    duplicate.write_text(content, encoding="utf-8", newline="\n")
 
     scanner = ScanService(ScanPolicy(protected_roots=()))
     snapshot = scanner.scan(ScanOptions((tmp_path,))).catalog.snapshot()
@@ -184,3 +184,17 @@ def test_comparison_respects_cancellation(tmp_path):
             records["updated.txt"],
             cancel=cancel,
         )
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n", "\r"])
+def test_comparison_preserves_original_line_endings(tmp_path, ending):
+    left = f"Header{ending}Original{ending}"
+    right = f"Header{ending}Updated{ending}"
+    (tmp_path / "left.txt").write_bytes(left.encode("utf-8"))
+    (tmp_path / "right.txt").write_bytes(right.encode("utf-8"))
+    catalog = ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((tmp_path,))).catalog
+    records = {record.name: record for record in catalog.query()}
+    result = ComparisonService().compare(records["left.txt"], records["right.txt"])
+    assert result.complete
+    assert "".join(line for block in result.blocks for line in block.left_lines) == left
+    assert "".join(line for block in result.blocks for line in block.right_lines) == right

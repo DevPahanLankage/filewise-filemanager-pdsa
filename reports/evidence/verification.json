@@ -1,0 +1,116 @@
+{
+  "audited_commit": "f62f45c",
+  "date": "2026-11-30",
+  "python": "3.12.10",
+  "tests": {
+    "tests.test_avl": {
+      "passed": 11,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_desktop": {
+      "passed": 3,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_exact": {
+      "passed": 7,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_extraction": {
+      "passed": 4,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_full_desktop": {
+      "passed": 13,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_image_hashing": {
+      "passed": 4,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_phase2": {
+      "passed": 39,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_recycling": {
+      "passed": 10,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_related": {
+      "passed": 4,
+      "skipped": 0,
+      "failed": 0
+    },
+    "tests.test_scanning": {
+      "passed": 9,
+      "skipped": 1,
+      "failed": 0
+    },
+    "tests.test_similarity": {
+      "passed": 9,
+      "skipped": 0,
+      "failed": 0
+    }
+  },
+  "extended": {
+    "status": "passed",
+    "avl_mixed_operations": 20000,
+    "avl_reference_ranges": 800,
+    "generated_scan_files": 1002,
+    "catalog_reference_queries": 100,
+    "catalog_removals": 100,
+    "malformed_inputs_reported": 8,
+    "directional_diff_reconstructions": 60,
+    "elapsed_seconds": 3.082,
+    "scope": "Fresh temporary fixtures only; no recycle or user-file writes"
+  },
+  "checks": {
+    "ruff_lint": "passed",
+    "ruff_format": "passed",
+    "pip_check": "passed",
+    "portable_build": "passed",
+    "packaged_self_check": "passed",
+    "packaged_native_recycle_fixture": "passed"
+  },
+  "ci": [
+    {
+      "id": 46480742790,
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f62f45ca1134e36a3eaca949b848aae0940a507b",
+      "url": "https://github.com/DevPahanLankage/filewise-filemanager-pdsa/actions/runs/46480742790"
+    },
+    {
+      "id": 46480728587,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "f62f45ca1134e36a3eaca949b848aae0940a507b",
+      "url": "https://github.com/DevPahanLankage/filewise-filemanager-pdsa/actions/runs/46480728587"
+    },
+    {
+      "id": 46478548352,
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "b45666bf8bc0bc9aa021ecbe0a18e3b8274611a7",
+      "url": "https://github.com/DevPahanLankage/filewise-filemanager-pdsa/actions/runs/46478548352"
+    },
+    {
+      "id": 46478482417,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success",
+      "head_sha": "b45666bf8bc0bc9aa021ecbe0a18e3b8274611a7",
+      "url": "https://github.com/DevPahanLankage/filewise-filemanager-pdsa/actions/runs/46478482417"
+    }
+  ]
+}

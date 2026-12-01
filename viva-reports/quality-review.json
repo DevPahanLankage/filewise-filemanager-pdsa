@@ -1,0 +1,35 @@
+{
+  "prepared": "2026-12-01",
+  "reports": [
+    {
+      "report": "Pahan_Phase_1_Personal_Report",
+      "source_pages": 8,
+      "viva_questions": 16,
+      "word_content_fragments_checked": 129,
+      "docx_archive": "valid"
+    },
+    {
+      "report": "Binuka_Phase_2_Personal_Report",
+      "source_pages": 8,
+      "viva_questions": 16,
+      "word_content_fragments_checked": 122,
+      "docx_archive": "valid"
+    },
+    {
+      "report": "Nileesha_Phase_3_Personal_Report",
+      "source_pages": 8,
+      "viva_questions": 16,
+      "word_content_fragments_checked": 128,
+      "docx_archive": "valid"
+    },
+    {
+      "report": "FileWise_Full_Team_Viva_Report",
+      "source_pages": 12,
+      "viva_questions": 10,
+      "word_content_fragments_checked": 211,
+      "docx_archive": "valid"
+    }
+  ],
+  "pdf_checks": "All 36 pages have bookmarks, no missing characters, no overflow and scale 1.0",
+  "visual_review": "Covers, worked examples, review workflow and viva Q&A pages inspected"
+}

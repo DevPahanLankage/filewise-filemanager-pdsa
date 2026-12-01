@@ -7,6 +7,7 @@ QWidget {
     color: #253447;
 }
 QMainWindow, QWidget#workspace, QWidget#avlPage { background: #f4f6f8; }
+QDialog { background: #f4f6f8; }
 QFrame#sidebar { background: #142536; border: none; }
 QLabel#brand { color: #ffffff; font-size: 27px; font-weight: 700; }
 QLabel#brandMark { color: #7de0b2; font-size: 31px; font-weight: 700; }
@@ -48,12 +49,16 @@ QPushButton#subtle { color: #64758a; background: transparent; border-color: tran
 QListWidget { background: #f8fafb; border: 1px solid #e4e9ee; border-radius: 5px; }
 QListWidget::item { padding: 5px 8px; }
 QListWidget::item:selected { background: #e1eee7; color: #1e5e44; }
-QLineEdit, QDateEdit, QDoubleSpinBox {
+QLineEdit, QDateEdit, QDoubleSpinBox, QComboBox {
     background: white; border: 1px solid #dce3e9; border-radius: 5px;
     padding: 6px; min-height: 18px;
 }
 QLineEdit:focus, QDateEdit:focus, QDoubleSpinBox:focus { border-color: #439874; }
 QDateEdit:disabled { background: #f5f7f9; color: #9aa5b1; }
+QComboBox QAbstractItemView {
+    background: white; color: #253447;
+    selection-background-color: #e1efe7; selection-color: #193e2d;
+}
 QCheckBox { spacing: 6px; }
 QCheckBox::indicator, QTreeView::indicator {
     width: 14px; height: 14px; border: 1px solid #a9b8c4;

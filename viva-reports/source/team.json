@@ -1,0 +1,655 @@
+{
+  "name": "Pahan, Binuka and Nileesha",
+  "title": "Our Full Team Viva Report",
+  "subtitle": "The FileWise story we should all be able to explain",
+  "file": "FileWise_Full_Team_Viva_Report",
+  "phase": "Complete project - proposal, implementation and team handoff",
+  "pages": [
+    {
+      "title": "Our project in plain language",
+      "cover": true,
+      "blocks": [
+        {
+          "type": "speech",
+          "text": "We built FileWise to help a Windows user work through duplicate downloads, backup copies and edited versions. The user chooses folders, sees exact copies and potentially related files, compares supported documents and reviews a specific selection before confirming a move to the Windows Recycle Bin."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Team member",
+            "Main assigned responsibility"
+          ],
+          "rows": [
+            [
+              "Pahan - Phase 1",
+              "Folder scanning, file metadata, custom AVL/catalog, exact duplicates and the initial desktop foundation."
+            ],
+            [
+              "Binuka - Phase 2",
+              "Text extraction, text/image similarity and related-content grouping, with a later shared corrective backend pass."
+            ],
+            [
+              "Nileesha - Phase 3",
+              "Related/comparison UI, comparison worker and review conveniences, with later shared recycling and workflow completion."
+            ]
+          ]
+        },
+        {
+          "type": "callout",
+          "text": "Our memory chain: find the files → organize by date → identify exact copies → analyse supported content → present evidence → review and confirm → show what happened."
+        },
+        {
+          "type": "p",
+          "text": "This report is written for speaking and understanding. Each personal report goes deeper into one lead's phase. This full report gives all three of us the same explanation of the complete tool, including the parts we need to understand across phase boundaries."
+        },
+        {
+          "type": "small",
+          "text": "Prepared 1 December 2026. Coursework: Programming Data Structures and Algorithms, HNDSE 26.1P, NIBM. Proposal team: Pahan Lankage (COHNDSE261P-10), U.A.B.J. Gunasekara (COHNDSE261P-08) and K.D.N. Gunarathne (COHNDSE261P-12). Phase names follow the team's stated allocation."
+        }
+      ]
+    },
+    {
+      "title": "1. Our two-minute project explanation",
+      "blocks": [
+        {
+          "type": "speech",
+          "text": "The problem behind FileWise is familiar: a user has several downloads, backups or versions and cannot easily tell which files are identical and which contain useful changes. Names such as final-copy or final-updated are not reliable evidence of the content."
+        },
+        {
+          "type": "speech",
+          "text": "We start by letting the user choose folders. The scanner reads each file's metadata and builds a catalog. Our primary coursework data structure is a custom AVL tree keyed by full modification timestamps. It supports date-based retrieval and keeps equal-timestamp records together in buckets."
+        },
+        {
+          "type": "speech",
+          "text": "For exact copies, we first group candidates by byte size and then calculate SHA-256. For potentially related documents, we extract supported text and compare it using pairwise TF-IDF and cosine similarity. For static images, we use a perceptual hash and Hamming-distance score."
+        },
+        {
+          "type": "speech",
+          "text": "The interface shows the groups, details, recommendations and relevant scores. The newest modification time is advisory. We keep older versions available, and users can compare supported documents to see text that was added, removed or changed."
+        },
+        {
+          "type": "speech",
+          "text": "Finally, selecting a file does not remove it. The user reviews full paths in a fixed plan, acknowledges the selection and explicitly confirms a native recycle operation. We keep per-file outcomes and refresh the catalog and groups after confirmed successes. Uncertain results require checking and rescanning."
+        },
+        {
+          "type": "speech",
+          "text": "We split the project by dependency. Pahan supplied the discovery and indexing foundation, Binuka supplied related-content analysis, and Nileesha supplied the later results and comparison interface. Shared finishing work completed recycling, corrected state-handling issues and verified the packaged application."
+        },
+        {
+          "type": "h",
+          "text": "What we should be able to say without notes"
+        },
+        {
+          "type": "p",
+          "text": "What problem the tool solves; why exact and related are different; why the AVL tree is genuinely used; where the three phase boundaries are; and why confirmation and per-file receipts matter. Those five explanations should sound natural before we practise detailed questions."
+        }
+      ]
+    },
+    {
+      "title": "2. How our work matches the proposal: inputs and processing",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The three-page proposal is our source of requirements. It promises a Windows desktop file-review tool and an AVL-based organization feature. It does not require a cloud service, accounts or a database."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Proposal point",
+            "How our implementation answers it"
+          ],
+          "rows": [
+            [
+              "One or more selected folders",
+              "Recursive discovery supports multiple roots and avoids double-counting overlapping selections."
+            ],
+            [
+              "Name, path, type, size and dates",
+              "FileRecord stores the requested metadata and filesystem identity. The result views expose file details."
+            ],
+            [
+              "Type, date and size filters",
+              "FileQuery uses the AVL modification-time range first, then extension and byte-size predicates."
+            ],
+            [
+              "Size followed by SHA-256",
+              "Exact matching hashes repeated-size candidates in chunks, independent of names and extensions."
+            ],
+            [
+              "TXT/PDF/DOCX content comparison",
+              "The extractor produces supported text, followed by normalized pairwise TF-IDF/cosine similarity."
+            ],
+            [
+              "JPG/PNG perceptual comparison",
+              "Static images use an orientation-aware, low-frequency 64-bit DCT hash and Hamming score."
+            ],
+            [
+              "Shortcut and protected-folder policy",
+              "Shortcuts are metadata-only for content analysis. Protected system/application roots and linked paths are skipped by policy."
+            ],
+            [
+              "Other types still exact-checked",
+              "The exact pipeline remains separate from supported-format similarity. Audio/video similarity is future scope."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "This separation helps when a document cannot be extracted. Its text warning does not automatically prevent a valid exact-byte comparison. We should explain the difference between not supporting a similarity format and being unable to read a file at all."
+        },
+        {
+          "type": "small",
+          "text": "Proposal reference: page 2, System Requirements. Full extraction and resource boundaries remain documented in docs/PHASE_2.md and docs/USER_GUIDE.md."
+        }
+      ]
+    },
+    {
+      "title": "3. How our work matches the proposal: outputs and AVL",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Proposal point",
+            "How our implementation answers it"
+          ],
+          "rows": [
+            [
+              "Exact and potentially related groups",
+              "Both appear in dedicated views. Related groups retain applicable method-specific scores and every intra-group pair's evidence."
+            ],
+            [
+              "Latest-modified recommendation",
+              "Members are ordered newest-first, with tied newest timestamps identified. Earlier files remain available."
+            ],
+            [
+              "Added/removed/changed document content",
+              "A directional extracted-text difference service feeds the side-by-side comparison UI."
+            ],
+            [
+              "Filtering and sorting",
+              "Filters define the analysis subset. Numeric/date columns sort using their underlying values."
+            ],
+            [
+              "Multi-selection and estimated recovery",
+              "Unique file IDs synchronize across views. Logical bytes are shown with the appropriate storage caveats."
+            ],
+            [
+              "Reviewed, confirmed Recycle Bin move",
+              "Fixed full-path review, acknowledgement and explicit confirmation precede native recycling. Receipts record each outcome."
+            ],
+            [
+              "No automatic deletion",
+              "Scan, analysis and checkbox changes are read-only with respect to source files. There is no permanent-delete fallback."
+            ],
+            [
+              "AVL keyed by modification date",
+              "A custom tree has full timestamp keys, record buckets, balanced updates and range retrieval used by real filtering."
+            ],
+            [
+              "Insertion/search/deletion/rotations",
+              "The live explorer and isolated operation demo expose these operations, supported by invariant and reference tests."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Our conclusion is that the proposal's initial workflow is implemented within the documented coverage. That is more precise than saying the tool handles every format or every filesystem situation. We should demonstrate the promised workflow and explain the boundaries openly."
+        },
+        {
+          "type": "p",
+          "text": "OCR, semantic understanding, audio/video similarity, document merging, saved history and account systems are not part of the implemented initial scope. They are possible extensions, not features we should pretend to have during the viva."
+        },
+        {
+          "type": "small",
+          "text": "Proposal references: page 2, Expected Outputs; page 3, Selected Data Structure and Justification. The full coursework rubric may contain additional submission rules beyond this proposal."
+        }
+      ]
+    },
+    {
+      "title": "4. How the phases connect in the code",
+      "blocks": [
+        {
+          "type": "flow",
+          "items": [
+            "Folders and options",
+            "Scanner + catalog / AVL",
+            "Filtered snapshot",
+            "Exact + related / differences",
+            "Results + review",
+            "Native receipt + refresh"
+          ]
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Boundary",
+            "What we pass across it"
+          ],
+          "rows": [
+            [
+              "Pahan's foundation → analysis",
+              "Current FileRecords in a CatalogSnapshot, with scan ID/revision and a FileQuery-defined subset."
+            ],
+            [
+              "Analysis → interface",
+              "Exact/related groups, members, scores, thresholds, issues and completeness. Differences contain directional text blocks."
+            ],
+            [
+              "Interface → review service",
+              "Selected IDs from the current catalog become a validated, deduplicated fixed plan."
+            ],
+            [
+              "Confirmed plan → native operation",
+              "Single-use execution revalidates each file and returns a receipt rather than assuming every move succeeded."
+            ],
+            [
+              "Confirmed outcomes → catalog",
+              "Only confirmed successes are removed. The AVL index and the remaining analysis are updated through the normal services."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "We use local Python services, immutable result contracts and PySide6 workers. One job owns catalog mutation at a time. The GUI receives progress and results through signals, and controls prevent conflicting work from being started together."
+        },
+        {
+          "type": "p",
+          "text": "The snapshot is a stable collection of recorded metadata, not a permanent lock on the real filesystem. Files can still change outside the application. That is why the read and recycle paths validate state, and why the user needs a rescan to discover later changes or restored files."
+        },
+        {
+          "type": "h",
+          "text": "The module map all three of us should know"
+        },
+        {
+          "type": "p",
+          "text": "contracts/models.py holds shared records. core/scanning/ discovers files. core/indexing/ owns the AVL and catalog. core/analysis/ handles exact, related and difference work. ui/ presents it. application/workers.py coordinates background jobs. core/recycling/ is the native operation boundary."
+        }
+      ]
+    },
+    {
+      "title": "5. Pahan's phase, explained to the whole team",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Pahan's phase makes sure the rest of the tool knows what each file is. The scanner reads regular files under the selected roots, records metadata and issues, and inserts identified records through the catalog. The catalog keeps the ID lookup and timestamp index aligned."
+        },
+        {
+          "type": "speech",
+          "text": "Our AVL key is the full modification timestamp. Equal timestamps share a bucket keyed by file ID. Removing one record should leave the others in that bucket intact. The tree performs rotations after structural changes to preserve its balance."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Example",
+            "Explanation we should give"
+          ],
+          "rows": [
+            [
+              "30, 20, 10",
+              "LL imbalance: right rotation produces root 20."
+            ],
+            [
+              "10, 20, 30",
+              "RR imbalance: left rotation produces root 20."
+            ],
+            [
+              "30, 10, 20",
+              "LR imbalance: left at the child, then right at the root."
+            ],
+            [
+              "10, 30, 20",
+              "RL imbalance: right at the child, then left at the root."
+            ],
+            [
+              "Two files at key 20",
+              "One node with two bucket entries; removing one does not erase the other."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The complexity answer uses u timestamp nodes and k returned records: O(log u) structural search/updates and O(log u + k) range retrieval. Returning every record still costs linear output work. Additional size/type filtering runs over the retrieved candidates."
+        },
+        {
+          "type": "p",
+          "text": "Exact detection first finds repeated byte sizes, then streams candidates through SHA-256. Equal names are unnecessary, and equal sizes alone are insufficient. State checks and warnings guard against confidently publishing files whose scanned state changed."
+        },
+        {
+          "type": "p",
+          "text": "Pahan also supplied the initial desktop, scan worker, exact/all-file views and AVL explorer. Commit ecf9c27 is the foundation evidence. Later integration under Pahan's repository should be distinguished from the initial phase and from each teammate's own branch work."
+        },
+        {
+          "type": "callout",
+          "text": "Team check: Binuka and Nileesha should each be able to draw one rotation and explain why hashing and the AVL tree solve different problems."
+        }
+      ]
+    },
+    {
+      "title": "6. Binuka's phase, explained to the whole team",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Binuka's phase addresses content relationships after exact copies are handled. Supported documents are converted to text. Static images are converted to perceptual hashes. These representations let the tool compare content without treating names or dates as proof of similarity."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Method",
+            "Explanation we should give"
+          ],
+          "rows": [
+            [
+              "Text extraction",
+              "TXT is UTF-8/BOM UTF-16; PDF uses text layers; DOCX covers body paragraphs and tables. Coverage gaps are reported."
+            ],
+            [
+              "TF-IDF/cosine",
+              "Normalized token frequencies become weighted vectors. Smoothed IDF is calculated for each two-document pair, and cosine measures their alignment."
+            ],
+            [
+              "Image pHash",
+              "Orientation, white compositing, grayscale and resizing precede a low-frequency DCT-based 64-bit representation."
+            ],
+            [
+              "Image score",
+              "Similarity is 1 minus differing bits divided by 64. Four different bits give 93.75%."
+            ],
+            [
+              "Related grouping",
+              "Qualifying pairs create connected groups. All intra-group scores remain available, including below-threshold pairs."
+            ],
+            [
+              "Document differences",
+              "The final shared backend compares extracted lines from left to right using equal/added/removed/changed blocks."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The defaults are 0.35 for text and 0.90 for images. They are thresholds, not published accuracy percentages. Text token frequencies do not preserve word order, and image hashes are compact visual representations. A high score in either method is not a reason to automatically discard a useful file."
+        },
+        {
+          "type": "p",
+          "text": "Comparing n eligible files requires n(n-1)/2 pairs in the all-pairs approach. The final implementation therefore has explicit source, text, image, line and pair budgets with completeness warnings. Unsupported similarity types can still receive exact-byte checks."
+        },
+        {
+          "type": "p",
+          "text": "The initial Phase 2 work is associated with 996d00c/e01bd6b and the team's allocation to Binuka. Their generic author field is not independent identity proof. The corrective pass 56781f8 completed or strengthened several final backend features through shared integration."
+        },
+        {
+          "type": "callout",
+          "text": "Team check: Pahan and Nileesha should be able to explain why a connected group can contain a weak pair, and why a 100% similarity score does not prove exact equality."
+        }
+      ]
+    },
+    {
+      "title": "7. Nileesha's phase, explained to the whole team",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Nileesha's phase brings the related analysis and document differences into the desktop. Her verified original work includes the related/comparison UI and ComparisonJob in f083911, plus earlier tooltip and older-copy selection improvements. The final Phase 3 workflow also includes shared review/recycling and state-handling completion. Her subsequent c4c1411 also adds a recycling implementation, and 85a3e8f adds comparison tests; both arrived through PR #6. Main integration retains one tested recycling API while preserving both histories and adapting the extra tests."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "User step",
+            "What the final application needs to preserve"
+          ],
+          "rows": [
+            [
+              "Inspect groups",
+              "Correct file details, timestamp ties, applicable scores, pair evidence and visible completeness warnings."
+            ],
+            [
+              "Compare documents",
+              "A clear original-to-comparison direction and output tied to the current selectors."
+            ],
+            [
+              "Select files",
+              "One set of unique IDs synchronized across all result views."
+            ],
+            [
+              "Review",
+              "A fixed full-path list, logical size and warning if every copy in an exact group is selected."
+            ],
+            [
+              "Confirm",
+              "Acknowledgement and an explicit single-use recycle execution, with Cancel as the default dialog action."
+            ],
+            [
+              "Inspect outcome",
+              "A receipt for each file, confirmed-success catalog/AVL removal and recomputed groups."
+            ],
+            [
+              "Handle uncertainty",
+              "Completed receipts survive cancellation or refresh failure; uncertain state requires a rescan."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The Windows adapter uses IFileOperation via pywin32 with recycle settings, a permanent-delete veto and no connected HTML companion-folder operation. Supported recycling is limited to local fixed drives with an available Recycle Bin. It refuses protected/linked locations and writer-locked files."
+        },
+        {
+          "type": "p",
+          "text": "Workers keep long work outside the GUI thread. Closing requests cancellation and waits for them. The final fixes also clear stale comparisons and keep results/actions accessible when paths are long or windows are smaller."
+        },
+        {
+          "type": "p",
+          "text": "The shared b45666b completion supplies the native adapter, fixed review infrastructure, receipts, portable build and several corrections. Nileesha should explain that final integration confidently while retaining the distinction between her original UI contribution and later shared finishing work."
+        },
+        {
+          "type": "callout",
+          "text": "Team check: Pahan and Binuka should be able to explain the difference between selecting a file, attempting a move and confirming a successful outcome."
+        }
+      ]
+    },
+    {
+      "title": "8. One example from folder selection to final review",
+      "blocks": [
+        {
+          "type": "image",
+          "path": "reports/assets/related-files.png",
+          "width": 455,
+          "caption": "Actual application screen on generated sample data, captured during the earlier verification. It illustrates the shared result rather than one person's isolated module."
+        },
+        {
+          "type": "p",
+          "text": "Imagine an original report, a renamed exact copy and an edited version. This is an illustrative explanation of the workflow. The actual demo creates six samples, two exact groups and one related document group."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Stage",
+            "How we explain the example"
+          ],
+          "rows": [
+            [
+              "Discovery",
+              "All three files get separate path identities and modification-time entries, even when their names are similar."
+            ],
+            [
+              "Exact analysis",
+              "The original and renamed copy can match size and SHA-256. The edited version may have different bytes."
+            ],
+            [
+              "Related analysis",
+              "Their extracted text can still overlap. Every pair's evidence explains the related group."
+            ],
+            [
+              "User review",
+              "The user inspects differences, selects files and reviews their full paths. A checkbox alone does not move anything."
+            ],
+            [
+              "Confirmed outcome",
+              "Only explicitly confirmed native moves are attempted; receipts and refreshed results describe what happened."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "title": "9. What we checked and what remains limited",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "The recorded full audit on 30 November 2026 passed 113 tests with one skipped symlink-creation case. That account lacked permission to create the link. Native recycling was explicitly tested on newly generated disposable fixtures. These are saved verification results, not a new suite run performed while preparing these viva reports."
+        },
+        {
+          "type": "table",
+          "headers": [
+            "Evidence",
+            "What it supports"
+          ],
+          "rows": [
+            [
+              "AVL tests and independent audit",
+              "All rotation/deletion/bucket cases plus 20,000 mixed decisions and 800 reference ranges."
+            ],
+            [
+              "Generated corpus",
+              "1,002 unique scan records, exact groups matched to written bytes, 100 catalog queries and 100 removals."
+            ],
+            [
+              "Content regressions",
+              "Cross-format extraction, Unicode, image variants, chain groups, corrupt inputs and resource budgets."
+            ],
+            [
+              "Difference reconstruction",
+              "60 additional cases rebuilt both input texts from the directional blocks."
+            ],
+            [
+              "Desktop/recycle regressions",
+              "Selection sync, stale-output invalidation, explicit review, partial receipts, cancellation and shutdown."
+            ],
+            [
+              "Executable checks",
+              "Packaged startup/format support and a GUI-worker native recycle check on a fresh sample."
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "The final audit also fixed two date-related defects: historical file dates that Windows could not format locally, and extreme date filters that could overflow. Older review fixes covered worker shutdown, comparison state, related evidence, selection and recycling receipts. These are shared corrective changes, not separate original achievements to assign entirely to one phase lead."
+        },
+        {
+          "type": "p",
+          "text": "Our main limits are explicit. Results are in memory. The interface eagerly populates rows. Similarity is heuristic. OCR, original document layout, audio/video similarity and saved history are outside the initial scope. Third-party calls must return before cancellation completes. Storage estimates are logical bytes, and recycling does not immediately free that space."
+        },
+        {
+          "type": "small",
+          "text": "Audited runtime source: f62f45c. The earlier full report and evidence are under reports/. The core implementation is unchanged by these learning documents. We should not describe the 1,002-file check as proof of performance for millions of files or claim that every possible bug has been eliminated."
+        }
+      ]
+    },
+    {
+      "title": "10. Questions any of us might be asked",
+      "blocks": [
+        {
+          "type": "qa",
+          "q": "What makes this a PDSA project?",
+          "a": "We implement and demonstrate a custom AVL tree that supports real date-based retrieval. We also explain the supporting hashing, similarity, grouping and difference algorithms."
+        },
+        {
+          "type": "qa",
+          "q": "Where is the AVL used in the running tool?",
+          "a": "Scan records are inserted through the catalog; date filters retrieve an AVL range; confirmed recycling removes records through that catalog and its index."
+        },
+        {
+          "type": "qa",
+          "q": "Is the newest version always the best?",
+          "a": "No. The modification timestamp is the proposal's advisory recommendation. Users still inspect differences and useful information."
+        },
+        {
+          "type": "qa",
+          "q": "Does a similarity score mean exact equality?",
+          "a": "No. Text scores use token-frequency overlap and image scores use perceptual representations. Exact matching uses size and SHA-256."
+        },
+        {
+          "type": "qa",
+          "q": "Why do you need warnings?",
+          "a": "Unreadable, stale, unsupported, partial or bounded-out content changes the coverage. Warnings prevent skipped work from looking like a definitive clean result."
+        },
+        {
+          "type": "qa",
+          "q": "Why not delete duplicates automatically?",
+          "a": "The proposal requires review and confirmation. A related file may contain useful changes, and even exact copies may matter in their locations."
+        },
+        {
+          "type": "qa",
+          "q": "What happens after partial recycling?",
+          "a": "Completed moves remain recorded. Unattempted files are cancelled, failed files remain, and an unreliable refresh requires a rescan."
+        },
+        {
+          "type": "qa",
+          "q": "What is your database?",
+          "a": "There is no database requirement in this proposal. The application uses an in-memory catalog, custom AVL and local service calls."
+        },
+        {
+          "type": "qa",
+          "q": "How did you divide the work?",
+          "a": "Pahan led the foundation, Binuka the content analysis, and Nileesha the results/comparison UI. Shared integration completed and corrected cross-phase behavior."
+        },
+        {
+          "type": "qa",
+          "q": "Did you use coding assistants?",
+          "a": "Yes, planning/coding assistance was part of the development process. We should explain our actual phase ownership and the shared corrections, and demonstrate that we understand the implementation."
+        }
+      ]
+    },
+    {
+      "title": "11. Our rehearsal plan and final memory sheet",
+      "blocks": [
+        {
+          "type": "table",
+          "headers": [
+            "Presenter",
+            "A natural handover"
+          ],
+          "rows": [
+            [
+              "Pahan",
+              "'That gives us identified records, an AVL-backed date filter and exact groups. Binuka can explain how we find relationships when the bytes differ.'"
+            ],
+            [
+              "Binuka",
+              "'That gives us content scores and groups, with the evidence and limits attached. Nileesha can explain how the user reviews and acts on them.'"
+            ],
+            [
+              "Nileesha",
+              "'The user can now compare, select and confirm a fixed plan, and inspect the actual outcome. Together these steps complete the proposal workflow.'"
+            ]
+          ]
+        },
+        {
+          "type": "p",
+          "text": "For the first rehearsal, each person gives their 30-second explanation without notes. For the second, demonstrate one concrete example from your phase. For the third, swap reports and ask follow-up questions. If someone cannot answer, return to the relevant function and explain it together. We should learn the decisions and examples rather than recite every paragraph."
+        },
+        {
+          "type": "callout",
+          "text": "Our six facts: AVL organizes dates. SHA-256 checks exact candidates. Text/images use different similarity methods. Groups can connect indirectly. Selection is not a move. Only a reviewed, confirmed operation produces a recycle receipt."
+        },
+        {
+          "type": "code",
+          "text": ".venv\\Scripts\\python.exe -m filewise --demo\n.venv\\Scripts\\python.exe -m filewise --avl-demo\n.venv\\Scripts\\python.exe -m filewise --analysis-demo"
+        },
+        {
+          "type": "p",
+          "text": "Before the viva, extract the entire portable ZIP on the agreed Windows machine and keep _internal beside FileWise.exe. Prepare fresh sample documents and images. Demonstrate recycling only on disposable files. Check the full coursework rubric as well as the proposal."
+        },
+        {
+          "type": "h",
+          "text": "Our source and ownership reference"
+        },
+        {
+          "type": "small",
+          "text": "Proposal: FileWise_ PDSA Proposal.pdf, pages 1-3. Foundation: ecf9c27. Initial Phase 2: 996d00c/e01bd6b (generic author fields; team allocation identifies Binuka). Shared backend correction: 56781f8. Nileesha's UI: f083911 plus b511e4a/e8b8502. Shared full-workflow completion: b45666b. Final date/audit corrections: f62f45c. Supporting guides and tests are in docs/ and tests/. Subsequent Nileesha work: c4c1411 recycling, 85a3e8f comparison tests and PR #6 CI corrections; consolidated during the main integration on 1 December 2026."
+        },
+        {
+          "type": "small",
+          "text": "These are editable speaking drafts based on assigned ownership and verified behavior. They do not invent working hours, personal feelings, contribution percentages or sole authorship. Each team member should adapt the wording to their real experience while keeping the technical facts and shared-work distinctions accurate."
+        }
+      ]
+    }
+  ]
+}

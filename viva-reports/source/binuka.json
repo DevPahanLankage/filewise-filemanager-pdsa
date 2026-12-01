@@ -1,0 +1,107 @@
+{
+  "name": "Binuka",
+  "title": "My Phase 2 Personal Report",
+  "subtitle": "How I helped FileWise recognize related content",
+  "file": "Binuka_Phase_2_Personal_Report",
+  "phase": "Phase 2 - extraction, text/image similarity and related groups",
+  "pages": [
+    {
+      "title": "My role in one clear explanation",
+      "cover": true,
+      "blocks": [
+        {"type": "p", "text": "My phase deals with files that may be related even when their bytes are different. Pahan's foundation can identify exact copies. My responsibility was to add content-based document and image analysis so the user could also review possible versions."},
+        {"type": "h", "text": "My 30-second introduction"},
+        {"type": "speech", "text": "I'm Binuka, and I was responsible for Phase 2. I worked on extracting text from supported documents, comparing that text, generating perceptual hashes for images and grouping potentially related files. My phase uses the records from Phase 1 and produces scores, groups and warnings for the interface. The main idea is that a file can be a useful related version even when it is not an exact byte-for-byte copy."},
+        {"type": "table", "headers": ["What comes into my phase", "What leaves my phase"], "rows": [["Current file records and a catalog snapshot", "Exact/related analysis results for the application"], ["TXT/PDF/DOCX or supported static images", "Extracted text, image hashes and method-specific scores"], ["Analysis options and cancellation requests", "Pair evidence, warnings and completeness information"]]},
+        {"type": "callout", "text": "My memory chain: read supported content → extract or hash → calculate similarity → connect qualifying pairs → retain evidence → hand the results to the UI."},
+        {"type": "small", "text": "Personal rehearsal draft, prepared 1 December 2026. Phase ownership follows the team allocation. The final Phase 2 service includes shared completion and corrections, which are distinguished from the original Phase 2 delivery below."}
+      ]
+    },
+    {
+      "title": "1. How I would tell the story of my work",
+      "blocks": [
+        {"type": "speech", "text": "Once the scanner and exact matching were working, there was still an important case to handle. An edited report or a recompressed image may be related to an older file, but its SHA-256 will be different. My phase gives the user evidence about those relationships."},
+        {"type": "speech", "text": "For documents, I first need readable text. The extraction service supports TXT, PDF and DOCX within documented coverage. I then normalize and tokenize that text and compare its weighted word frequencies using TF-IDF and cosine similarity. That gives a content-overlap score rather than a decision based on the filename."},
+        {"type": "speech", "text": "Images need a different approach. I use a perceptual hash built from the image's low-frequency visual structure. Two images can have different encoded bytes and still produce similar perceptual hashes. Their score comes from the number of different bits in the two hashes."},
+        {"type": "speech", "text": "Qualifying pairs are connected into related groups. The final result keeps every pair's score inside a displayed group, including relationships below the threshold. That is important because connected files do not necessarily all resemble each other equally."},
+        {"type": "speech", "text": "The output goes to the desktop phase with warnings and a completeness flag. If a file is corrupt or cannot be fully extracted, the interface should show that limitation. My phase does not decide which useful document the user should discard."},
+        {"type": "h", "text": "Where I should be precise about credit"},
+        {"type": "p", "text": "The team assigns Phase 2 to me. The initial extraction, text-similarity, image-hash and related-group changes are in 996d00c and e01bd6b, merged through the Phase 2 branch. Those early commits have a generic 'Your Name' author field, so I should not treat that field as a reliable personal signature."},
+        {"type": "p", "text": "The final backend also includes a shared corrective pass in 56781f8 under Pahan's repository, with coding-assistant support. Directional document differences, stronger state validation, extraction coverage, limits and other regressions were completed or strengthened there. I should understand and explain that final phase while acknowledging the shared finishing work."}
+      ]
+    },
+    {
+      "title": "2. My document extraction and text similarity",
+      "blocks": [
+        {"type": "speech", "text": "I cannot compare a PDF's encoded bytes with a TXT document and expect a useful version score. I first turn supported content into extracted text. Then the same text comparison method can work across those document formats."},
+        {"type": "table", "headers": ["Format", "What the implementation can extract"], "rows": [["TXT", "UTF-8, including an optional BOM, or BOM-marked UTF-16. Unsupported encodings are reported rather than silently decoded with missing characters."], ["PDF", "The existing text layer. Encrypted PDFs are rejected for text comparison. Empty or partly textless pages produce coverage issues; OCR is not included."], ["DOCX", "Body paragraphs and table cells, including nested tables. Repeated references to merged cells are emitted once. Headers, footers, tracked revisions and layout are outside the extractor's coverage."]]},
+        {"type": "h", "text": "How I explain TF-IDF without getting lost"},
+        {"type": "p", "text": "I break the method into three ideas. Tokenization turns normalized text into word tokens. Term frequency describes how often each token occurs relative to the document's word count. Inverse document frequency gives a different weight to a word depending on whether it occurs in one or both documents being compared. This implementation calculates smoothed IDF for each pair, not one learned model over the entire scanned folder."},
+        {"type": "formula", "text": "TF = word count / total words\nIDF = ln((N + 1) / (DF + 1)) + 1, with N = 2 for a pair\nCosine = dot product / (length of left vector × length of right vector)"},
+        {"type": "p", "text": "The resulting cosine score is kept between zero and one. A higher score means stronger overlap under this method. It is not a percentage probability that the documents are versions, and it is not an accuracy claim. The default qualifying threshold is 0.35, which is a review heuristic."},
+        {"type": "p", "text": "The tokenizer applies Unicode normalization and case folding while retaining combining marks, which matters for scripts such as Sinhala. Word order is not retained in the token counts. Two texts with the same word counts in a different order can therefore receive 1.0, even when their line-by-line content differs."}
+      ]
+    },
+    {
+      "title": "3. My image hashes and related groups",
+      "blocks": [
+        {"type": "speech", "text": "For an image, I want to compare visual structure rather than its compressed file bytes. The implementation applies EXIF orientation, composites transparency on white, converts to grayscale and resizes to 32 by 32. It calculates low-frequency DCT coefficients and builds a 64-bit perceptual hash."},
+        {"type": "p", "text": "The hash is compared using Hamming distance: the number of bit positions that differ. The similarity is one minus that distance divided by 64. This is a perceptual representation, so a high score supports review; it does not establish exact byte equality."},
+        {"type": "table", "headers": ["Example", "What I should say"], "rows": [["4 different bits", "1 - 4/64 = 0.9375, or 93.75%. It passes the default image threshold of 0.90."], ["8 different bits", "1 - 8/64 = 0.875, or 87.5%. It falls below that threshold."], ["Same pHash", "The visual representations agree. The files can still have different bytes, sizes or encodings."], ["Animated/multi-frame input", "The implementation reports it as unsupported for similarity instead of quietly comparing only the first frame."]]},
+        {"type": "h", "text": "Why I need pair evidence inside a group"},
+        {"type": "p", "text": "Suppose A-B scores 0.80, B-C scores 0.75 and A-C scores 0.20. With a text threshold of 0.35, A connects to B and B connects to C, so they form one connected group. A-C remains below threshold. The mean over all three pairs is about 0.583, while the mean over qualifying links alone is 0.775. Those are different statistics."},
+        {"type": "p", "text": "The final grouping code uses a parent-based connected-component approach with path compression. It retains the method, threshold and score for every intra-group pair. Members are ordered by modification time, with stable path ordering for ties. The latest timestamp is advisory; similarity did not prove that the newest file contains the best information."},
+        {"type": "small", "text": "Main files to open: core/analysis/extraction.py, similarity.py, image_hashing.py and related.py. The initial image scope includes static JPG/PNG; additional supported static formats are documented in the code."}
+      ]
+    },
+    {
+      "title": "4. The final comparison service, limits and handoff",
+      "blocks": [
+        {"type": "p", "text": "Similarity answers 'how much does this content overlap?' The document-difference service answers 'what changed from this original to this comparison document?' The final Phase 2 backend contains both. The directional comparison service was completed through the shared integration pass, so I should explain its role without claiming it was all in my initial branch."},
+        {"type": "speech", "text": "The service extracts both documents, splits their text into lines while retaining line endings, and uses Python's SequenceMatcher. It returns equal, added, removed or changed blocks. Left-to-right direction matters: a line added on the right becomes a removed line when the documents are swapped."},
+        {"type": "table", "headers": ["Guardrail", "Why it is present"], "rows": [["64 MiB source limit for similarity", "Bounds the content-loading path. Exact matching remains a separate streamed path."], ["1,000,000 characters per document; 16,000,000 total", "Bounds retained extracted text and reports resource limits explicitly."], ["250,000 pair comparisons", "Pair counts grow as n(n-1)/2. A modality exceeding the remaining budget is skipped with a warning."], ["10,000 lines per compared document", "Bounds the document-difference input. A limit warning should not look like 'no changes'."], ["25 million decoded image pixels", "Adds an image decode guard alongside Pillow's decompression checks."]]},
+        {"type": "p", "text": "Cancellation is cooperative. It is checked between chunks, pages, document blocks, comparisons and other work units. A third-party parser or one native operation must return before the application can finish cancelling. These limits are useful guardrails, not a sandbox for every possible document."},
+        {"type": "p", "text": "My handoff includes group members, pair scores, issues, analysis options, scan/revision identity and a completeness flag. Nileesha's interface uses these fields to avoid presenting skipped comparisons as a definite 'no related files' result. Exact checks remain available for readable unsupported similarity formats."},
+        {"type": "small", "text": "Final integration files: core/analysis/content.py, comparison.py and service.py. Supporting tests include test_phase2.py, extraction, similarity, image_hashing and related-group cases."}
+      ]
+    },
+    {
+      "title": "5. Questions I am likely to get: the algorithms",
+      "blocks": [
+        {"type": "qa", "q": "Why use similarity when SHA-256 already exists?", "a": "SHA-256 helps identify exact copies. A small edit or recompression changes the bytes. Similarity gives review evidence about related content after those changes."},
+        {"type": "qa", "q": "What does a text score of 0.80 mean?", "a": "It means 0.80 cosine similarity under our normalized pairwise TF-IDF method. It does not mean 80% certainty or 80% model accuracy."},
+        {"type": "qa", "q": "Is your IDF calculated over every scanned file?", "a": "No. The implementation uses the two documents in the current pair with smoothed IDF. Tokens are prepared once per file, but the pair's weights are calculated for that comparison."},
+        {"type": "qa", "q": "Can word order change without lowering the score?", "a": "Yes. This method uses token frequencies. The same counts in another order can score 1.0. The separate directional difference view helps inspect actual text changes."},
+        {"type": "qa", "q": "How is an image score calculated?", "a": "We compare the two 64-bit perceptual hashes, count different bits and calculate one minus that count divided by 64."},
+        {"type": "qa", "q": "Does the same perceptual hash mean the files are identical?", "a": "No. It means the compact visual representations match. Exact byte matching uses the separate size/SHA-256 path."},
+        {"type": "qa", "q": "Why can a low-scoring pair be inside a related group?", "a": "The group is a connected component. Two members can connect through an intermediate file. We preserve below-threshold pair evidence so that connection is visible."},
+        {"type": "qa", "q": "Why are the thresholds 0.35 and 0.90?", "a": "They are initial configurable heuristics checked with representative fixtures. They are not universal guarantees and should be calibrated against real use cases."}
+      ]
+    },
+    {
+      "title": "6. Questions I am likely to get: coverage and integration",
+      "blocks": [
+        {"type": "qa", "q": "Can you compare a scanned PDF?", "a": "Only its existing extractable text, if any. Image-only pages need OCR, which is outside our initial scope. We report no-comparable-text or partial coverage rather than inventing a match."},
+        {"type": "qa", "q": "Can a PDF and a DOCX be related?", "a": "Yes. Once each supported document is converted to text, the text-comparison method can compare across formats."},
+        {"type": "qa", "q": "What if a document is corrupt?", "a": "The analysis records a per-file issue and continues with other valid content where possible. The result signals incomplete related coverage."},
+        {"type": "qa", "q": "What is the biggest performance concern?", "a": "All-pairs similarity grows quadratically. For 1,000 eligible files there are 499,500 pairs, so the configured comparison budget matters."},
+        {"type": "qa", "q": "Do the limits stop exact matching too?", "a": "The similarity limits belong to content extraction and pair analysis. Readable files can still be exact-checked through the independent streamed hashing path, except content-excluded shortcuts."},
+        {"type": "qa", "q": "Can you compare formatting changes?", "a": "The difference service compares extracted text. It does not render page layout, compare Word formatting or merge the documents."},
+        {"type": "qa", "q": "Which later work was shared?", "a": "The combined service, directional comparison and several safety/coverage improvements were completed or strengthened in the corrective pass under Pahan's repository. My assigned lead area remains Phase 2 content analysis."},
+        {"type": "qa", "q": "What would you improve next?", "a": "I would evaluate more representative files and reduce unnecessary candidate pairs before considering larger datasets. I would also investigate additional extraction coverage when the scope allows it."}
+      ]
+    },
+    {
+      "title": "7. My last-page revision sheet",
+      "blocks": [
+        {"type": "table", "headers": ["Prompt", "My key answer"], "rows": [["My role", "Supported content → similarity evidence → reviewable related groups."], ["Text", "Extract, normalize, tokenize, weight with pairwise TF-IDF, compare cosine."], ["Images", "Orient, composite, grayscale, resize, DCT hash, compare Hamming distance."], ["Defaults", "Text 0.35; images 0.90. Heuristics, not accuracy percentages."], ["Grouping", "Connected pairs; all intra-group evidence stays available."], ["Differences", "Original → comparison; equal/added/removed/changed extracted-text lines."], ["Warnings", "Skipped, corrupt, stale or partial content must not look fully analysed."]]},
+        {"type": "h", "text": "My demonstration order"},
+        {"type": "p", "text": "1. Start with a report and an edited version.<br/>2. Explain why their bytes can differ while their content overlaps.<br/>3. Open a related group and inspect every pair's evidence.<br/>4. Explain the 4-bit image-hash example.<br/>5. Show a directional document difference and one extraction limitation.<br/>6. Hand over: 'Nileesha can now explain how the user reviews these results and confirms a specific selection.'"},
+        {"type": "code", "text": ".venv\\Scripts\\python.exe -m filewise --analysis-demo"},
+        {"type": "h", "text": "How I should practise"},
+        {"type": "p", "text": "Explain exact versus related using two real examples. Then calculate one Hamming score on paper and draw a three-file connected group. Ask a teammate why a 100% text or image score is not proof of byte equality. Answering those follow-ups matters more than memorizing an algorithm's name."},
+        {"type": "small", "text": "Recorded team evidence, 30 November 2026: 113 tests passed and one symlink case skipped for permission. Phase 2 regressions include cross-format extraction, Unicode, corrupt inputs, resource budgets, image variants, chain groups and directional reconstruction. These are integrated verification results, including shared corrections; this report is not a fresh test-run claim."}
+      ]
+    }
+  ]
+}

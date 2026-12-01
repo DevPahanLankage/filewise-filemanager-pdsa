@@ -39,7 +39,7 @@ class ComparisonService:
             check_cancel(cancel)
             try:
                 result = self.extractor.extract_document(record, cancel, self.options)
-                texts.append(result.text.replace("\r\n", "\n").replace("\r", "\n"))
+                texts.append(result.text)
                 issues.extend(result.issues)
             except (OSError, ValueError) as error:
                 issues.append(issue_for(record, error))

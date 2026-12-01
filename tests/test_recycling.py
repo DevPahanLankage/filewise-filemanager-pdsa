@@ -1,359 +1,212 @@
-from dataclasses import FrozenInstanceError
+import os
+from dataclasses import replace
+from pathlib import Path
 from threading import Event
-from types import SimpleNamespace
 
 import pytest
 
-from filewise.contracts.models import ScanOptions
-from filewise.core.recycling import adapter
-from filewise.core.recycling.adapter import (
-    RecyclingAdapterError,
-    UnsupportedRecyclingPlatformError,
-    WindowsRecycleBinAdapter,
-)
-from filewise.core.recycling.plan import RecyclingPlan
-from filewise.core.recycling.service import (
-    RecyclingPlanError,
-    RecyclingService,
-    RecyclingStatus,
-)
-from filewise.core.recycling.validation import (
-    RecyclingValidationError,
-    validate_planned_file,
-)
+from filewise.contracts.models import RecycleOutcome, ScanOptions
+from filewise.core.recycling.service import RecycleService
+from filewise.core.recycling.windows import WindowsRecycleBackend
 from filewise.core.scanning.policy import ScanPolicy
 from filewise.core.scanning.scanner import ScanService
 
 
-def create_records(tmp_path):
-    (tmp_path / "first.txt").write_text("first", encoding="utf-8")
-    (tmp_path / "second.txt").write_text("second", encoding="utf-8")
+class FakeRecycleBackend:
+    """A test-only move to a fixture subfolder, never an OS recycle operation."""
 
-    scanner = ScanService(ScanPolicy(protected_roots=()))
-    result = scanner.scan(ScanOptions((tmp_path,)))
+    def __init__(self, fail_names=()):
+        self.calls = []
+        self.fail_names = fail_names
 
-    return result.catalog, result.catalog.query()
+    def check_supported(self, record):
+        pass
 
-
-def test_plan_captures_selected_file_states(tmp_path):
-    catalog, records = create_records(tmp_path)
-
-    plan = RecyclingPlan.create(
-        catalog.scan_id,
-        catalog.revision,
-        (records[0],),
-    )
-
-    planned = plan.files[0]
-
-    assert plan.scan_id == catalog.scan_id
-    assert plan.catalog_revision == catalog.revision
-    assert planned.file_id == records[0].file_id
-    assert planned.path == records[0].path
-    assert planned.state == records[0].state
-    assert planned.ctime_ns == records[0].ctime_ns
+    def recycle(self, record):
+        self.calls.append(record.file_id)
+        if record.name in self.fail_names:
+            raise PermissionError("Locked fixture")
+        destination = record.path.parent / "fake-bin"
+        destination.mkdir(exist_ok=True)
+        record.path.rename(destination / record.name)
+        return RecycleOutcome(record.file_id, record.path, "recycled", "Moved fixture.")
 
 
-def test_plan_rejects_empty_selection():
-    with pytest.raises(ValueError, match="Select at least one"):
-        RecyclingPlan.create("scan-1", 0, ())
+def fixture_catalog(root, names=("a.txt", "b.txt")):
+    for name in names:
+        (root / name).write_text("Example file content", encoding="utf-8")
+    return ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((root,))).catalog
 
 
-def test_plan_rejects_records_from_another_scan(tmp_path):
-    catalog, records = create_records(tmp_path)
-
-    with pytest.raises(ValueError, match="same scan"):
-        RecyclingPlan.create(
-            "another-scan",
-            catalog.revision,
-            (records[0],),
-        )
+def service(backend=None):
+    return RecycleService(backend or FakeRecycleBackend(), ScanPolicy(protected_roots=()))
 
 
-def test_plan_rejects_duplicate_file_ids(tmp_path):
-    catalog, records = create_records(tmp_path)
-
-    with pytest.raises(ValueError, match="duplicate files"):
-        RecyclingPlan.create(
-            catalog.scan_id,
-            catalog.revision,
-            (records[0], records[0]),
-        )
-
-
-def test_plan_rejects_negative_catalog_revision(tmp_path):
-    catalog, records = create_records(tmp_path)
-
-    with pytest.raises(ValueError, match="cannot be negative"):
-        RecyclingPlan.create(
-            catalog.scan_id,
-            -1,
-            (records[0],),
-        )
+def test_prepare_deduplicates_and_never_moves_files(tmp_path):
+    catalog = fixture_catalog(tmp_path)
+    backend = FakeRecycleBackend()
+    recycler = service(backend)
+    records = catalog.query()
+    plan = recycler.prepare(catalog, [records[0].file_id] * 2 + [records[1].file_id])
+    assert len(plan.records) == 2
+    assert plan.selected_bytes == sum(record.size_bytes for record in records)
+    assert not backend.calls
+    assert all(record.path.exists() for record in records)
+    with pytest.raises(ValueError, match="explicitly confirmed"):
+        recycler.execute(plan)
+    assert not backend.calls
 
 
-def test_plan_is_immutable(tmp_path):
-    catalog, records = create_records(tmp_path)
-
-    plan = RecyclingPlan.create(
-        catalog.scan_id,
-        catalog.revision,
-        (records[0],),
-    )
-
-    with pytest.raises(FrozenInstanceError):
-        plan.catalog_revision = 100
-
-
-def create_plan(tmp_path):
-    catalog, records = create_records(tmp_path)
-    plan = RecyclingPlan.create(
-        catalog.scan_id,
-        catalog.revision,
-        (records[0],),
-    )
-    return catalog, plan, plan.files[0]
+def test_replay_and_forged_plans_are_refused(tmp_path):
+    catalog = fixture_catalog(tmp_path)
+    recycler = service()
+    plan = recycler.prepare(catalog, [r.file_id for r in catalog.query()])
+    with pytest.raises(ValueError, match="expired"):
+        recycler.execute(replace(plan, records=plan.records[:1]), confirmed=True)
+    plan = recycler.prepare(catalog, [r.file_id for r in catalog.query()])
+    result = recycler.execute(plan, confirmed=True)
+    assert len(result.recycled_ids) == 2
+    with pytest.raises(ValueError, match="already used"):
+        recycler.execute(plan, confirmed=True)
 
 
-def test_validation_accepts_unchanged_file(tmp_path):
-    catalog, plan, planned = create_plan(tmp_path)
-
-    validate_planned_file(
-        planned,
-        plan.scan_id,
-        ScanPolicy(protected_roots=()),
-    )
-
-
-def test_validation_rejects_different_scan(tmp_path):
-    _, plan, planned = create_plan(tmp_path)
-
-    with pytest.raises(RecyclingValidationError, match="different scan"):
-        validate_planned_file(
-            planned,
-            "another-scan",
-            ScanPolicy(protected_roots=()),
-        )
+def test_changed_and_missing_inputs_are_not_recycled(tmp_path):
+    catalog = fixture_catalog(tmp_path)
+    backend = FakeRecycleBackend()
+    recycler = service(backend)
+    plan = recycler.prepare(catalog, [r.file_id for r in catalog.query()])
+    plan.records[0].path.write_text("Changed to different content", encoding="utf-8")
+    plan.records[1].path.unlink()
+    result = recycler.execute(plan, confirmed=True)
+    assert not backend.calls
+    assert not result.recycled_ids
+    assert all(item.status in {"stale", "failed"} for item in result.outcomes)
 
 
-def test_validation_rejects_modified_file(tmp_path):
-    _, plan, planned = create_plan(tmp_path)
-
-    planned.path.write_text("changed content", encoding="utf-8")
-
-    with pytest.raises(RecyclingValidationError, match="changed"):
-        validate_planned_file(
-            planned,
-            plan.scan_id,
-            ScanPolicy(protected_roots=()),
-        )
+def test_partial_failure_and_cancel_preserve_accurate_receipt(tmp_path):
+    catalog = fixture_catalog(tmp_path, ("a.txt", "b.txt", "c.txt"))
+    backend = FakeRecycleBackend(fail_names={"b.txt"})
+    recycler = service(backend)
+    plan = recycler.prepare(catalog, [r.file_id for r in catalog.query()])
+    result = recycler.execute(plan, confirmed=True)
+    assert [item.status for item in result.outcomes] == ["recycled", "failed", "recycled"]
+    assert (tmp_path / "b.txt").exists()
 
 
-def test_validation_rejects_missing_file(tmp_path):
-    _, plan, planned = create_plan(tmp_path)
+def test_cancel_after_one_move_returns_completed_and_unattempted_outcomes(tmp_path):
+    catalog = fixture_catalog(tmp_path)
+    backend = FakeRecycleBackend()
+    recycler = service(backend)
+    plan = recycler.prepare(catalog, [r.file_id for r in catalog.query()])
+    cancel = Event()
 
-    planned.path.unlink()
+    def stop(update):
+        cancel.set()
 
-    with pytest.raises(RecyclingValidationError, match="unavailable"):
-        validate_planned_file(
-            planned,
-            plan.scan_id,
-            ScanPolicy(protected_roots=()),
-        )
+    result = recycler.execute(plan, confirmed=True, cancel=cancel, progress=stop)
+    assert [item.status for item in result.outcomes] == ["recycled", "cancelled"]
+    assert plan.records[1].path.exists()
+    assert len(backend.calls) == 1
 
 
-def test_validation_rejects_protected_location(tmp_path):
-    protected = tmp_path / "protected"
-    protected.mkdir()
-    path = protected / "important.txt"
-    path.write_text("important", encoding="utf-8")
+def test_protected_or_unscanned_selections_cannot_be_reviewed(tmp_path):
+    catalog = fixture_catalog(tmp_path)
+    recycler = RecycleService(FakeRecycleBackend(), ScanPolicy(protected_roots=(tmp_path,)))
+    with pytest.raises(ValueError, match="excluded"):
+        recycler.prepare(catalog, [catalog.query()[0].file_id])
+    with pytest.raises(ValueError):
+        service().prepare(catalog, ["not-in-catalog"])
+    with pytest.raises(ValueError):
+        service().prepare(catalog, [])
 
-    catalog = ScanService(ScanPolicy(protected_roots=())).scan(ScanOptions((protected,))).catalog
 
+def test_error_after_move_is_indeterminate_not_a_false_failure(tmp_path):
+    class UnknownOutcome(FakeRecycleBackend):
+        def recycle(self, record):
+            super().recycle(record)
+            raise OSError("Native receipt unavailable")
+
+    catalog = fixture_catalog(tmp_path, ("one.txt",))
+    recycler = service(UnknownOutcome())
+    plan = recycler.prepare(catalog, [catalog.query()[0].file_id])
+    result = recycler.execute(plan, confirmed=True)
+    assert result.outcomes[0].status == "indeterminate"
+    assert not result.recycled_ids
+    assert len(catalog) == 1
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows sharing semantics")
+def test_file_open_for_writing_is_not_recycled(tmp_path, monkeypatch):
+    import win32con
+    import win32file
+
+    catalog = fixture_catalog(tmp_path, ("locked.txt",))
     record = catalog.query()[0]
-    plan = RecyclingPlan.create(
-        catalog.scan_id,
-        catalog.revision,
-        (record,),
+    backend = WindowsRecycleBackend()
+    monkeypatch.setattr(backend, "check_supported", lambda record: None)
+    recycler = service(backend)
+    plan = recycler.prepare(catalog, [record.file_id])
+    handle = win32file.CreateFile(
+        str(record.path),
+        win32con.GENERIC_WRITE,
+        win32con.FILE_SHARE_READ | win32con.FILE_SHARE_WRITE | win32con.FILE_SHARE_DELETE,
+        None,
+        win32con.OPEN_EXISTING,
+        0,
+        None,
     )
-
-    policy = ScanPolicy(protected_roots=(protected,))
-
-    with pytest.raises(RecyclingValidationError, match="protected"):
-        validate_planned_file(plan.files[0], plan.scan_id, policy)
-
-
-def test_windows_adapter_rejects_unsupported_platform(monkeypatch, tmp_path):
-    path = tmp_path / "important.txt"
-    path.write_text("keep this file", encoding="utf-8")
-
-    monkeypatch.setattr(
-        adapter,
-        "os",
-        SimpleNamespace(name="posix"),
-    )
-
-    with pytest.raises(UnsupportedRecyclingPlatformError):
-        WindowsRecycleBinAdapter().recycle(path)
-
-    assert path.exists()
-    assert path.read_text(encoding="utf-8") == "keep this file"
+    try:
+        result = recycler.execute(plan, confirmed=True)
+        assert result.outcomes[0].status == "failed"
+        assert record.path.exists()
+    finally:
+        handle.Close()
 
 
-def test_windows_adapter_calls_send2trash(monkeypatch, tmp_path):
-    path = tmp_path / "important.txt"
-    path.write_text("keep this file", encoding="utf-8")
+@pytest.mark.skipif(os.name != "nt", reason="Windows COM adapter")
+def test_native_adapter_vetoes_permanent_deletion(tmp_path, monkeypatch):
+    import pythoncom
+    from win32com.shell import shell
 
-    calls = []
+    record = fixture_catalog(tmp_path).query()[0]
+    backend = WindowsRecycleBackend()
+    monkeypatch.setattr(backend, "check_supported", lambda record: None)
 
-    def fake_send2trash(file_path):
-        calls.append(file_path)
+    class Operation:
+        def SetOperationFlags(self, flags):
+            assert flags & 0x00080000  # FOFX_RECYCLEONDELETE
+            assert flags & 0x20000000  # FOFX_ADDUNDORECORD
+            assert flags & 0x2000  # FOF_NO_CONNECTED_ELEMENTS: reviewed paths only
 
-    monkeypatch.setattr(
-        adapter,
-        "os",
-        SimpleNamespace(name="nt"),
-    )
-    monkeypatch.setattr("send2trash.send2trash", fake_send2trash)
+        def DeleteItem(self, item, sink):
+            self.sink = sink
 
-    WindowsRecycleBinAdapter().recycle(path)
+        def PerformOperations(self):
+            self.sink.PreDeleteItem(0, object())
+            raise AssertionError("Permanent-deletion veto did not run")
 
-    assert calls == [str(path)]
-    assert path.exists()
-
-
-def test_windows_adapter_reports_recycling_failure(monkeypatch, tmp_path):
-    path = tmp_path / "important.txt"
-    path.write_text("keep this file", encoding="utf-8")
-
-    def fake_send2trash(file_path):
-        raise OSError("Recycle Bin unavailable")
-
-    monkeypatch.setattr(
-        adapter,
-        "os",
-        SimpleNamespace(name="nt"),
-    )
-    monkeypatch.setattr("send2trash.send2trash", fake_send2trash)
-
-    with pytest.raises(RecyclingAdapterError, match="Recycle Bin unavailable"):
-        WindowsRecycleBinAdapter().recycle(path)
-
-    assert path.exists()
-    assert path.read_text(encoding="utf-8") == "keep this file"
+    monkeypatch.setattr(pythoncom, "CoCreateInstance", lambda *args: Operation())
+    monkeypatch.setattr(pythoncom, "WrapObject", lambda sink, interface: sink)
+    monkeypatch.setattr(shell, "SHCreateItemFromParsingName", lambda *args: object())
+    result = backend.recycle(record)
+    assert result.status == "failed"
+    assert record.path.exists()
 
 
-def test_service_rejects_changed_catalogue(tmp_path):
-    catalog, plan, _ = create_plan(tmp_path)
+@pytest.mark.windows_recycle
+def test_real_windows_recycle_of_disposable_file():
+    """Opt-in only. Never empty the bin or touch existing user documents."""
+    from tempfile import TemporaryDirectory
 
-    catalog.add(catalog.query()[0])
-
-    service = RecyclingService(
-        policy=ScanPolicy(protected_roots=()),
-    )
-
-    with pytest.raises(RecyclingPlanError):
-        service.recycle(plan, catalog)
-
-
-def test_service_recycles_file_and_updates_catalogue(tmp_path):
-    catalog, plan, planned = create_plan(tmp_path)
-    recycled_paths = []
-
-    class FakeAdapter:
-        def recycle(self, path):
-            recycled_paths.append(path)
-
-    service = RecyclingService(
-        policy=ScanPolicy(protected_roots=()),
-        adapter=FakeAdapter(),
-    )
-
-    result = service.recycle(plan, catalog)
-
-    assert result.recycled_count == 1
-    assert result.failed_count == 0
-    assert result.outcomes[0].status is RecyclingStatus.RECYCLED
-    assert recycled_paths == [planned.path]
-    with pytest.raises(KeyError):
-        catalog.get(planned.file_id)
-    assert planned.path.exists()
-
-
-def test_service_keeps_catalogue_entry_when_recycling_fails(tmp_path):
-    catalog, plan, planned = create_plan(tmp_path)
-
-    class FailingAdapter:
-        def recycle(self, path):
-            raise RecyclingAdapterError("Simulated recycling failure.")
-
-    service = RecyclingService(
-        policy=ScanPolicy(protected_roots=()),
-        adapter=FailingAdapter(),
-    )
-
-    result = service.recycle(plan, catalog)
-
-    assert result.recycled_count == 0
-    assert result.failed_count == 1
-    assert result.outcomes[0].status is RecyclingStatus.FAILED
-    assert catalog.get(planned.file_id) == catalog.query()[0]
-    assert planned.path.exists()
-
-
-def test_service_cancellation_keeps_files_untouched(tmp_path):
-    catalog, plan, planned = create_plan(tmp_path)
-    cancel = Event()
-    cancel.set()
-
-    class FakeAdapter:
-        def recycle(self, path):
-            pytest.fail("Adapter must not run after cancellation.")
-
-    service = RecyclingService(
-        policy=ScanPolicy(protected_roots=()),
-        adapter=FakeAdapter(),
-    )
-
-    result = service.recycle(plan, catalog, cancel=cancel)
-
-    assert result.cancelled is True
-    assert result.cancelled_count == 1
-    assert result.recycled_count == 0
-    assert planned.path.exists()
-    assert catalog.get(planned.file_id) == catalog.query()[0]
-
-
-def test_service_preserves_partial_results_when_cancelled(tmp_path):
-    catalog, records = create_records(tmp_path)
-    plan = RecyclingPlan.create(
-        catalog.scan_id,
-        catalog.revision,
-        records,
-    )
-    cancel = Event()
-    recycled_paths = []
-
-    class FakeAdapter:
-        def recycle(self, path):
-            recycled_paths.append(path)
-            cancel.set()
-
-    service = RecyclingService(
-        policy=ScanPolicy(protected_roots=()),
-        adapter=FakeAdapter(),
-    )
-
-    result = service.recycle(plan, catalog, cancel=cancel)
-
-    assert result.cancelled is True
-    assert result.recycled_count == 1
-    assert result.cancelled_count == 1
-    assert recycled_paths == [records[0].path]
-    assert records[0].path.exists()
-    assert records[1].path.exists()
-
-    with pytest.raises(KeyError):
-        catalog.get(records[0].file_id)
-
-    assert catalog.get(records[1].file_id) == records[1]
+    base = Path(__file__).resolve().parents[1] / "artifacts" / "native-recycle"
+    base.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="filewise-disposable-", dir=base) as folder:
+        root = Path(folder)
+        assert root.resolve().is_relative_to(base.resolve())
+        catalog = fixture_catalog(root, ("FileWise disposable native test.txt",))
+        recycler = RecycleService()
+        record = catalog.query()[0]
+        plan = recycler.prepare(catalog, [record.file_id])
+        result = recycler.execute(plan, confirmed=True)
+        assert result.outcomes[0].status == "recycled", result.outcomes[0].detail
+        assert not record.path.exists()

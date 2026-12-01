@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from threading import Event
 from time import monotonic
 
@@ -11,14 +11,14 @@ from filewise.contracts.models import (
     AnalysisResult,
     FileQuery,
     FileRecord,
+    Issue,
     OperationCancelled,
+    RecyclePlan,
+    RecycleResult,
 )
 from filewise.core.analysis.comparison import ComparisonService
 from filewise.core.analysis.service import AnalysisService
-from filewise.core.indexing.catalog import FileCatalog
-from filewise.core.recycling.plan import RecyclingPlan
-from filewise.core.recycling.service import RecyclingService
-from filewise.core.scanning.policy import ScanPolicy
+from filewise.core.recycling.service import RecycleService
 from filewise.core.scanning.scanner import ScanOptions, ScanResult, ScanService
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,7 @@ class JobResult:
     records: tuple[FileRecord, ...]
     analysis: AnalysisResult
     elapsed_seconds: float
+    query: FileQuery = field(default_factory=FileQuery)
 
 
 class ScanJob(QThread):
@@ -66,7 +67,9 @@ class ScanJob(QThread):
             analysis = AnalysisService().analyze(snapshot, self.cancel_event, self.progress.emit)
             if self.cancel_event.is_set():
                 raise OperationCancelled
-            self.completed.emit(JobResult(scan, snapshot.records, analysis, monotonic() - started))
+            self.completed.emit(
+                JobResult(scan, snapshot.records, analysis, monotonic() - started, self.query)
+            )
         except OperationCancelled:
             self.cancelled.emit()
         except Exception as error:
@@ -109,39 +112,63 @@ class ComparisonJob(QThread):
             self.failed.emit(str(error) or type(error).__name__)
 
 
-class RecyclingJob(QThread):
+@dataclass(frozen=True, slots=True)
+class RecycleJobResult:
+    receipt: RecycleResult
+    refreshed: JobResult | None
+    refresh_error: str = ""
+
+
+class RecycleJob(QThread):
     progress = Signal(object)
     completed = Signal(object)
-    cancelled = Signal(object)
     failed = Signal(str)
 
     def __init__(
-        self,
-        plan: RecyclingPlan,
-        catalog: FileCatalog,
-        policy: ScanPolicy | None = None,
-        service: RecyclingService | None = None,
-        parent=None,
+        self, service: RecycleService, plan: RecyclePlan, previous: JobResult, parent=None
     ) -> None:
         super().__init__(parent)
-        self.cancel_event = Event()
+        self.service = service
         self.plan = plan
-        self.catalog = catalog
-        self.service = service or RecyclingService(policy=policy or ScanPolicy())
+        self.previous = previous
+        self.cancel_event = Event()
 
     def run(self) -> None:
+        started = monotonic()
         try:
-            result = self.service.recycle(
-                self.plan,
-                self.catalog,
-                self.cancel_event,
+            receipt = self.service.execute(
+                self.plan, confirmed=True, cancel=self.cancel_event, progress=self.progress.emit
             )
-
-            if result.cancelled:
-                self.cancelled.emit(result)
-            else:
-                self.completed.emit(result)
-
         except Exception as error:
-            logger.exception("FileWise recycling job failed")
-            self.failed.emit(str(error) or type(error).__name__)
+            logger.exception("Recycle operation could not start")
+            self.failed.emit(str(error))
+            return
+        # Writes may already have happened: always return the receipt even if
+        # cancellation or analysis failure prevents a complete refresh.
+        catalog = self.previous.scan.catalog
+        for file_id in receipt.recycled_ids:
+            catalog.remove(file_id)
+        refreshed = None
+        refresh_error = ""
+        try:
+            snapshot = catalog.snapshot(self.previous.query)
+            analysis = AnalysisService().analyze(snapshot, self.cancel_event, self.progress.emit)
+            issues = tuple(
+                Issue(item.path, "recycle_" + item.status, item.detail)
+                for item in receipt.outcomes
+                if item.status != "recycled"
+            )
+            analysis = replace(analysis, issues=analysis.issues + issues)
+            refreshed = JobResult(
+                self.previous.scan,
+                snapshot.records,
+                analysis,
+                monotonic() - started,
+                self.previous.query,
+            )
+        except OperationCancelled:
+            refresh_error = "Refresh cancelled. Rescan to update the remaining groups."
+        except Exception as error:
+            logger.exception("Results refresh failed after recycling")
+            refresh_error = f"Rescan to refresh the remaining groups: {error}"
+        self.completed.emit(RecycleJobResult(receipt, refreshed, refresh_error))
