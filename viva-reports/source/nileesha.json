@@ -1,0 +1,103 @@
+{
+  "name": "Nileesha",
+  "title": "My Phase 3 Personal Report",
+  "subtitle": "How I helped turn the analysis into a usable review workflow",
+  "file": "Nileesha_Phase_3_Personal_Report",
+  "phase": "Phase 3 - results, document comparison and user review",
+  "pages": [
+    {
+      "title": "My role in one clear explanation",
+      "cover": true,
+      "blocks": [
+        {"type": "p", "text": "My phase brings the earlier work to the person using the application. Pahan supplies the discovered files and index. Binuka's phase supplies content analysis. My assigned responsibility is the results and review experience: helping the user understand the groups, compare supported documents and make a deliberate decision about selected files."},
+        {"type": "h", "text": "My 30-second introduction"},
+        {"type": "speech", "text": "I'm Nileesha, and I was responsible for Phase 3. My main work was the related-file results and document-comparison interface, including the background comparison worker. I also added review improvements such as older-copy selection and tooltips. The final phase connects these screens to a reviewed, confirmed recycling workflow, which was completed through our shared integration work. My focus is making the analysis understandable and keeping the user's action tied to the files they actually reviewed."},
+        {"type": "table", "headers": ["What comes into my phase", "What the user gets"], "rows": [["File records, exact/related groups and issues", "Detailed result views and clear recommendations"], ["Directional difference blocks", "A readable original-to-comparison view"], ["Selection IDs and a current catalog", "A fixed review list, confirmation and per-file outcomes"]]},
+        {"type": "callout", "text": "My memory chain: show the evidence → let the user compare → synchronize the selection → review full paths → confirm → show the actual outcome."},
+        {"type": "small", "text": "Personal rehearsal draft, prepared 1 December 2026. The repository author name is Devi Nileesha Gunarathne. The original UI delivery and later shared recycling/state-handling completion are distinguished below."}
+      ]
+    },
+    {
+      "title": "1. How I would tell the story of my work",
+      "blocks": [
+        {"type": "speech", "text": "The earlier phases produce useful data, but the user still needs a clear way to understand it. My work starts at that boundary. I bring the related groups into the desktop and provide a way to choose two supported documents and see how their extracted text differs."},
+        {"type": "speech", "text": "For related files, I want the user to see the members, their details and the latest-modified recommendation. In the final interface they can also inspect every pair's score, threshold and method. That matters because a group may connect indirectly, so the group alone cannot tell the whole story."},
+        {"type": "speech", "text": "For documents, the user chooses an original and a comparison file. I run comparison in a worker and show the directional result in two outputs. The interface needs to remain responsive, and an old result must be cleared when its selected documents change."},
+        {"type": "speech", "text": "I also added older-copy selection and improved review tooltips. Selecting older copies is a convenience for exact groups; it does not remove anything. The final phase goes on to show a fixed review list and require acknowledgement and confirmation before a native recycle operation."},
+        {"type": "speech", "text": "After an operation, the application shows a result for each file. Confirmed successes are removed from the catalog and index, while failures stay available. If the refresh cannot be trusted, the interface preserves the receipt and asks for a rescan. The user should be able to see what really happened."},
+        {"type": "h", "text": "Where I should be precise about credit"},
+        {"type": "p", "text": "My original related/comparison UI work is in f083911, merged through PR #4. Earlier commits b511e4a and e8b8502 contain the tooltip and older-selection improvements. The native recycle service, review dialog, receipts, packaging and several lifecycle/layout corrections were completed in the shared pass b45666b under Pahan's repository, with coding-assistant support. I should explain that final flow without claiming that I personally wrote every part of its adapter."}
+      ]
+    },
+    {
+      "title": "2. My results and comparison interface",
+      "blocks": [
+        {"type": "table", "headers": ["View", "What I need the user to understand"], "rows": [["Exact duplicates", "Matching-size/SHA-256 groups. The newest modification time is a recommendation, and the other copies remain available."], ["All files", "The current filtered records, including files that are not members of a duplicate or related group."], ["Related files", "Potential content relationships with member details and all intra-group pair evidence."], ["Warnings", "Unreadable, stale, unsupported, partial or resource-limited work. A missing result may have an explanation here."], ["Compare documents", "Original on the left, comparison on the right, with added/removed/changed extracted-text blocks."], ["Recycle results", "Per-file outcomes for the confirmed operation, including failures or cancellation."]]},
+        {"type": "h", "text": "How I explain the newest recommendation"},
+        {"type": "speech", "text": "The application uses modification time to put the newest member first, because that is what our proposal asks for. A timestamp does not prove that a document is the best or most complete version. Tied newest timestamps are shown as ties, and the user can still inspect older members."},
+        {"type": "p", "text": "The document selectors keep file IDs as their data and show locations to distinguish equal filenames in different folders. When the user chooses a different document, starts a new scan or applies filters, the final interface invalidates old differences. Otherwise a correct-looking old result could be attached to the wrong selection."},
+        {"type": "p", "text": "Comparison is directional. 'Added' means present on the comparison side relative to the original. Unchanged context can be shown when useful. Partial extraction can still produce available blocks, but the interface must display the coverage warning rather than hiding the limitation."},
+        {"type": "small", "text": "Files to open: ui/window.py, ui/theme.py and application/workers.py. The final selection, evidence and state-handling behavior includes shared corrective work."}
+      ]
+    },
+    {
+      "title": "3. Selection, review and the final recycling flow",
+      "blocks": [
+        {"type": "speech", "text": "The same file can appear in more than one tab. I need one logical selection, so the final application stores selected file IDs and synchronizes their checkboxes. The selection count and byte total should count that file once, even if it is visible in several places."},
+        {"type": "p", "text": "The older-copy action applies to exact groups and selects strictly older members. It leaves equal-newest timestamps for manual review. It changes the selection only. The user then opens a separate review dialog containing full paths and the logical size of a fixed plan."},
+        {"type": "table", "headers": ["Stage", "What the final workflow protects"], "rows": [["Prepare", "Resolve selected IDs from the current catalog, deduplicate paths and validate eligibility. Preparing never moves files."], ["Review", "Display the fixed full-path list and logical size. Warn when every member of an exact group is selected."], ["Acknowledge and confirm", "The move button stays disabled until the user checks the acknowledgement. Cancel is the default action."], ["Execute", "Use the issued single-use plan, revalidate file state and perform supported native recycle operations."], ["Report and refresh", "Keep an outcome for each file. Remove confirmed successes through the catalog, then recompute groups."]]},
+        {"type": "p", "text": "The Windows adapter uses IFileOperation through pywin32. It requests recycling, vetoes permanent-delete requests and avoids automatically including an HTML companion folder. It refuses unsupported locations and files open for writing. There is no permanent-delete fallback or empty-bin feature."},
+        {"type": "p", "text": "The displayed size is logical bytes. Moving files into the Recycle Bin does not immediately reclaim that space, and hard links or compression can affect actual savings. The user guide explains restoration through Windows Recycle Bin and rescanning afterward."},
+        {"type": "small", "text": "The native adapter and review/receipt infrastructure were shared completion work. For my viva, I need to understand the confirmation boundary and UI behavior; memorizing numeric Windows flag constants is less useful than explaining why those protections exist."}
+      ]
+    },
+    {
+      "title": "4. Workers, cancellation and honest results",
+      "blocks": [
+        {"type": "p", "text": "Scanning, document comparison and recycling can take time. The application coordinates them through workers and returns progress/results to the interface using signals. Controls prevent overlapping jobs that could otherwise make the current catalog or selection unclear."},
+        {"type": "speech", "text": "When the user cancels, I need to explain which operation is stopping. A cancelled comparison has not changed source files. A cancelled recycle operation may already have moved some confirmed files. Those completed moves stay in effect, and the receipt must still show them."},
+        {"type": "table", "headers": ["Situation", "Expected behavior"], "rows": [["Close while a worker runs", "Request cancellation and wait for the worker before destroying its window/thread objects."], ["One file is writer-locked", "Record its failed operation and retain it. Other reviewed files can have their own outcomes."], ["File changes after review", "Refuse a stale operation when validation detects the change; request review/rescan as needed."], ["Move completed, refresh cancelled", "Preserve the receipt, clear obsolete group claims and require a rescan."], ["Source absent without confirmed native receipt", "Mark the outcome indeterminate. Ask the user to check the Recycle Bin and rescan."], ["Partial document extraction", "Show available differences where possible with a prominent coverage warning."]]},
+        {"type": "p", "text": "Cancellation is cooperative. The current library or native call must return before the worker can finish stopping. The final close handling waits for every worker type, including comparison and recycling, rather than destroying a running QThread."},
+        {"type": "p", "text": "The final corrective pass also bounded long-path selectors, improved the review dialog's contrast and collapsed scan settings after completion so results and actions stay visible. The portable build includes required data assets and an _internal folder that must remain beside FileWise.exe."},
+        {"type": "small", "text": "Related tests to review: test_desktop.py, test_full_desktop.py and test_recycling.py. Shared integration repaired worker shutdown, stale comparisons, partial receipts and layout behavior."}
+      ]
+    },
+    {
+      "title": "5. Questions I am likely to get: the interface",
+      "blocks": [
+        {"type": "qa", "q": "What was your main contribution?", "a": "I led the Phase 3 results and comparison UI, including the background comparison worker, plus review conveniences such as older-copy selection and tooltips."},
+        {"type": "qa", "q": "Did you write the similarity algorithm?", "a": "That belongs to Binuka's analysis phase and the later shared corrective pass. My interface consumes its groups, scores, differences and warnings."},
+        {"type": "qa", "q": "Why show every pair if the files are already grouped?", "a": "Connected groups can include indirect relationships. Pair evidence lets the user see a weak or below-threshold relationship inside the group."},
+        {"type": "qa", "q": "Does newest mean the best version?", "a": "It is the newest modification timestamp, which is an advisory recommendation. It does not prove content quality, and timestamp ties remain visible."},
+        {"type": "qa", "q": "How do you avoid double-counting a selected file?", "a": "Selection is stored by file ID. Every visible checkbox for that ID is synchronized, and counts/bytes are calculated from unique IDs."},
+        {"type": "qa", "q": "Why compare documents in a worker?", "a": "Extraction and differences may take time. A worker keeps that work outside the GUI thread while signals communicate progress and results."},
+        {"type": "qa", "q": "Why clear comparison output after another selection?", "a": "The old result belongs to a particular pair. Clearing it prevents the user from reading that result as if it described the newly selected documents."},
+        {"type": "qa", "q": "Does your comparison preserve document formatting?", "a": "No. It presents directional extracted-text differences. Original page layout and formatting changes are outside the comparison's coverage."}
+      ]
+    },
+    {
+      "title": "6. Questions I am likely to get: user actions",
+      "blocks": [
+        {"type": "qa", "q": "What stops automatic deletion?", "a": "Scanning and selection do not move files. The final service requires a fixed issued plan, explicit acknowledgement/confirmation and a single-use confirmed execution."},
+        {"type": "qa", "q": "What happens when I click Select older copies?", "a": "It checks strictly older members of exact groups. Nothing moves, and ties remain a manual decision."},
+        {"type": "qa", "q": "Can I recycle everything in one exact group?", "a": "The user can select all members, but the review dialog warns about that selection. The application does not silently assume one copy is being kept."},
+        {"type": "qa", "q": "Can I cancel after some moves completed?", "a": "Yes, but completed moves remain in effect. Unattempted items are cancelled, and the receipt still records actual completed outcomes."},
+        {"type": "qa", "q": "What does indeterminate mean?", "a": "The source is absent but native recycling was not confirmed. We should not label that a success or an ordinary untouched failure. The user checks the bin and rescans."},
+        {"type": "qa", "q": "Where is recycling supported?", "a": "Windows 10/11 on a local fixed drive with an available Recycle Bin. Network/removable paths, protected or linked locations and writer-locked files are refused."},
+        {"type": "qa", "q": "Does recycling immediately free the displayed space?", "a": "No. The estimate is logical bytes and the data remains in the Recycle Bin. Actual storage behavior also depends on filesystem allocation, hard links and compression."},
+        {"type": "qa", "q": "Did you personally write the final native adapter?", "a": "That was part of the shared Phase 3 completion under Pahan's repository. I should explain how the review and results interface connects to it while being clear about my original UI contribution."}
+      ]
+    },
+    {
+      "title": "7. My last-page revision sheet",
+      "blocks": [
+        {"type": "table", "headers": ["Prompt", "My key answer"], "rows": [["My role", "Make analysis understandable and the review workflow deliberate."], ["Results", "Exact, all files, related, warnings, comparisons and recycle receipts."], ["Selection", "Unique IDs across views; select older is a checkbox action only."], ["Comparison", "Original → comparison; invalidate output when its inputs change."], ["Confirmation", "Fixed paths, acknowledgement, explicit move, single-use plan."], ["Cancellation", "Keep completed recycle receipts; stop unattempted work cooperatively."], ["Uncertainty", "Show warnings or require a rescan rather than claiming current groups."]]},
+        {"type": "h", "text": "My demonstration order"},
+        {"type": "p", "text": "1. Open related results and inspect pair-level evidence.<br/>2. Compare an original and edited document.<br/>3. Change a selector and show that old differences clear.<br/>4. Select an older exact copy and show cross-tab synchronization.<br/>5. Open review, inspect full paths, then cancel once.<br/>6. If demonstrating recycling, use newly created disposable samples only; confirm, inspect the receipt and explain the refreshed groups."},
+        {"type": "h", "text": "How I should practise"},
+        {"type": "p", "text": "Describe the flow while pointing to the real controls. Ask a teammate to interrupt with 'what if this fails?' at review, execution and refresh. I should be able to distinguish a selection, an attempted move, a confirmed success and an uncertain outcome. That explanation is more convincing than memorizing button names."},
+        {"type": "small", "text": "Recorded team evidence, 30 November 2026: 113 tests passed and one permission-dependent symlink test skipped. Verification includes selection sync, comparison invalidation, review cancellation, partial operations, worker shutdown and disposable native recycling. These are integrated results, including shared corrections, not a new test run performed for this report."}
+      ]
+    }
+  ]
+}

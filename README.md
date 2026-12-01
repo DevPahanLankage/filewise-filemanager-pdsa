@@ -64,6 +64,11 @@ and [the analysis API guide](docs/PHASE_2.md) for algorithms and limits.
 
 ## Project report
 
+For personal viva preparation, see [the viva report folder](viva-reports/README.txt):
+separate first-person reports for Pahan, Binuka and Nileesha, plus a full team
+report. Each is available as a bookmarked PDF and an editable Word document,
+with short introductions, worked examples, likely questions and revision sheets.
+
 [Download the project report](reports/FileWise_Project_Report.pdf) for the
 proposal comparison, Pahan/Binuka/Nleesha phase contributions, resolved defects,
 fresh verification results, screenshots, limits, and demonstration plan.

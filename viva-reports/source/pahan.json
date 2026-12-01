@@ -1,0 +1,110 @@
+{
+  "name": "Pahan",
+  "title": "My Phase 1 Personal Report",
+  "subtitle": "How I built the foundation of FileWise",
+  "file": "Pahan_Phase_1_Personal_Report",
+  "phase": "Phase 1 - discovery, AVL indexing and exact duplicates",
+  "pages": [
+    {
+      "title": "My role in one clear explanation",
+      "cover": true,
+      "blocks": [
+        {"type": "p", "text": "My responsibility was to give FileWise a working foundation. I handled the part that discovers files, collects their details, organizes them by modification time and identifies exact copies. I also provided the first desktop workflow so the next phases had something usable to connect to."},
+        {"type": "h", "text": "My 30-second introduction"},
+        {"type": "speech", "text": "I'm Pahan, and I was responsible for Phase 1. My phase starts when the user chooses folders. It scans those folders, creates file records and stores them through a catalog backed by our custom AVL tree. I also handled exact duplicate detection using file size followed by SHA-256. My main contribution was making sure that the later analysis and interface work had reliable records, date filtering and a working application to build on."},
+        {"type": "table", "headers": ["What comes into my phase", "What leaves my phase"], "rows": [["Selected folders and filter choices", "A catalog of identified file records"], ["Filesystem metadata and readable file bytes", "An AVL modification-time index and exact groups"], ["Cancellation and progress requests", "Progress updates, issues and versioned snapshots"]]},
+        {"type": "callout", "text": "My memory chain: choose folders → scan → record metadata → index by date → filter → confirm exact copies → hand over the results."},
+        {"type": "small", "text": "Personal rehearsal draft, prepared 1 December 2026. It follows the team's phase allocation and the checked implementation. Phase ownership does not mean sole authorship of every later correction. Shared finishing work is identified inside."}
+      ]
+    },
+    {
+      "title": "1. How I would tell the story of my work",
+      "blocks": [
+        {"type": "speech", "text": "The problem I needed to solve first was that the application could not compare anything until it knew what files existed and how to refer to them. So my phase begins with the folder selection. The scanner walks through the selected folders and reads details such as each file's name, path, extension, size and dates."},
+        {"type": "speech", "text": "I use a file record to keep those details together. I don't identify a file using its name alone, because two different folders can both contain a file called notes.txt. The implementation gives each normalized absolute path a stable ID, while a scan ID tells us which scan the record came from."},
+        {"type": "speech", "text": "The main data structure in our proposal is an AVL tree. I use the full modification timestamp as its key. Files with the same timestamp stay together in a bucket instead of overwriting each other. When a user applies a date filter, the catalog retrieves the date range from this tree and then applies the size and extension filters."},
+        {"type": "speech", "text": "For exact copies, I use size as a quick first check. Files with different sizes cannot have identical bytes. Repeated-size candidates are then read in chunks and hashed with SHA-256. The application groups matching size-and-hash results and orders each group by modification time."},
+        {"type": "speech", "text": "I also provided the initial desktop, background scanning, warnings and AVL explorer. Binuka's phase can use my records to analyse supported content, and Nileesha's phase can present those results. That is how my work connects to the complete application."},
+        {"type": "h", "text": "Where I should be precise about credit"},
+        {"type": "p", "text": "My initial foundation is recorded in ecf9c27. I also handled later integration under my repository, with coding-assistant support. The text/image analysis was Binuka's assigned phase, and the later results/comparison interface was Nileesha's. The final recycling workflow and corrective passes were shared finishing work. I should explain that division clearly if the examiner asks who wrote a particular final module."},
+        {"type": "callout", "text": "If I lose my place: the rest of the application depends on knowing which file is which. My phase establishes that identity, organizes it by date and checks exact equality."}
+      ]
+    },
+    {
+      "title": "2. My scanning, records and filtering work",
+      "blocks": [
+        {"type": "p", "text": "I would start this explanation with two folders that overlap. If the user chooses a parent folder and one of its children, the same file should appear once. The scanner tracks visited directory and file paths so that overlapping selections do not inflate the catalog."},
+        {"type": "table", "headers": ["Part", "How I explain it"], "rows": [["ScanService", "It discovers regular files recursively and builds the catalog. It collects issues instead of abandoning all other folders when one entry is unreadable."], ["FileRecord", "It keeps the absolute path, byte size, modification/creation information, scan ID and filesystem identity together. The name and extension come from the path."], ["ScanPolicy", "It avoids protected system/application roots and selected internals. Links and junctions are skipped to avoid following an unexpected location."], ["FileCatalog", "It owns the record lookup and the AVL index together. Adding or removing a record updates both through one boundary."], ["FileQuery", "It represents the chosen modification-date range, normalized extensions and minimum/maximum byte sizes."], ["CatalogSnapshot", "It gives analysis an immutable tuple of records with a scan ID and revision. It does not freeze the real files on disk."]]},
+        {"type": "h", "text": "A filter example I can explain aloud"},
+        {"type": "speech", "text": "Suppose the user wants TXT files modified in November and larger than a certain size. I first ask the AVL index for records in the modification-time interval. I then check the extension and size of those returned records. That is an actual use of the tree in the product, rather than a separate tree added only for the demonstration."},
+        {"type": "p", "text": "Internally, the interval includes its start and excludes its stop. The UI turns an inclusive final calendar day into the start of the following day. This avoids losing files near the end of the selected day. Size filtering uses bytes internally, while the controls display binary megabytes."},
+        {"type": "small", "text": "Files worth opening before the viva: src/filewise/core/scanning/scanner.py, policy.py, core/indexing/catalog.py and contracts/models.py. Shortcuts remain visible as metadata but are excluded from content comparison."}
+      ]
+    },
+    {
+      "title": "3. My AVL explanation, with a small example",
+      "blocks": [
+        {"type": "speech", "text": "An AVL tree is a binary search tree that keeps itself balanced. Smaller timestamp keys go to the left and larger keys go to the right. Each node stores its height, and its balance factor is left-subtree height minus right-subtree height. If that balance moves outside minus one to plus one, rotations restore it."},
+        {"type": "table", "headers": ["Insert order", "Case and repair"], "rows": [["30, 20, 10", "LL case: rotate right at 30. The new root is 20."], ["10, 20, 30", "RR case: rotate left at 10. The new root is 20."], ["30, 10, 20", "LR case: rotate left at the left child, then right at the root."], ["10, 30, 20", "RL case: rotate right at the right child, then left at the root."]]},
+        {"type": "p", "text": "These numbers are teaching keys. The running application uses full modification timestamps. I can draw the three-node examples before showing the operation demo. A rotation changes the shape and heights while preserving the binary-search ordering."},
+        {"type": "h", "text": "Two files can share one timestamp"},
+        {"type": "speech", "text": "If file A and file B both have timestamp 20, I keep them in one node's file-ID bucket. Deleting A removes only its bucket entry. The timestamp node remains because B still needs it. I delete the node itself only when its final record is removed."},
+        {"type": "p", "text": "For a node with two children, deletion uses the successor from the right subtree. Its whole record bucket must move with the successor key. Moving only one record would lose the other files associated with that timestamp."},
+        {"type": "h", "text": "The complexity answer I should give"},
+        {"type": "p", "text": "If u is the number of distinct timestamp nodes, structural search and updates take O(log u). Returning k records from a date range takes O(log u + k). Returning a timestamp's whole bucket also takes time proportional to the records returned. I should avoid saying that every possible operation, including producing all results, costs only O(log n)."},
+        {"type": "small", "text": "The tree's validate() routine checks ordering, heights, balance and counts. It is O(n) diagnostic work used in tests and demonstrations, not a step performed after every normal scanner insertion."}
+      ]
+    },
+    {
+      "title": "4. Exact duplicates, the first UI and my handoff",
+      "blocks": [
+        {"type": "speech", "text": "I separate exact copies from similar versions. If two files have different byte sizes, they cannot be exact copies. If they have the same size, they still might contain completely different data. That is why the second stage calculates SHA-256 for repeated-size candidates."},
+        {"type": "p", "text": "The implementation reads chunks of one megabyte, so it does not need to load a whole large file into memory just to hash it. It checks the scanned state around reading and revalidates published exact-group members. A changed or missing file produces a warning rather than being confidently presented as an exact copy."},
+        {"type": "p", "text": "A file's name and extension do not decide equality. A renamed copy can still match, and a misleading extension does not make equal bytes different. SHA-256 collision risk is extremely small in this use, but it is still a hash-based equality check rather than a mathematical proof that collisions cannot exist."},
+        {"type": "h", "text": "What I supplied to the desktop workflow"},
+        {"type": "p", "text": "The initial interface lets the user add folders, set filters, scan, inspect all files and exact groups, select files and view the AVL index. Scan work runs in a background worker so the UI can receive progress and a cancellation request. Later results and comparison screens extend this foundation."},
+        {"type": "table", "headers": ["My output", "Who uses it next"], "rows": [["FileRecord and CatalogSnapshot", "Binuka's content-analysis services use identified, versioned inputs."], ["FileQuery and the timestamp index", "The application gets a consistent filtered subset for analysis."], ["ExactGroup and issue/progress contracts", "The results interface can show copies, warnings and progress."], ["Catalog.remove and AVL deletion", "The final recycle worker removes confirmed successes while keeping the live index aligned."]]},
+        {"type": "h", "text": "How I connect this back to the proposal"},
+        {"type": "p", "text": "My phase covers folder input, metadata, date/type/size filtering, size-then-SHA-256 exact detection and the required AVL operations. The tree supports a real search/filter feature. Text/image similarity and the final review-and-recycle workflow are connected phases, so I should be able to describe their boundary without claiming all of their work as my original Phase 1 delivery."}
+      ]
+    },
+    {
+      "title": "5. Questions I am likely to get: the data structure",
+      "blocks": [
+        {"type": "qa", "q": "Why did you use an AVL tree?", "a": "Our proposal needs records organized and retrieved by modification date. AVL balancing keeps timestamp lookup and structural changes logarithmic even when dates arrive in an awkward order."},
+        {"type": "qa", "q": "Why not just use a normal binary search tree?", "a": "An ordinary BST can become a long chain when keys arrive in sorted order. Its worst-case operations then become linear. AVL rotations keep the height proportional to log u."},
+        {"type": "qa", "q": "Why not use only a dictionary?", "a": "A dictionary is useful for finding a specific file ID, and our catalog uses one. The AVL index serves the different need of ordered timestamp ranges. The structures support different operations."},
+        {"type": "qa", "q": "What happens when dates are equal?", "a": "Equal full timestamps share one node. The node's dictionary bucket keeps records by file ID, so a new file with the same timestamp does not overwrite another file."},
+        {"type": "qa", "q": "What is the balance factor?", "a": "Left-subtree height minus right-subtree height. A normal AVL node has balance minus one, zero or plus one. A larger imbalance triggers the appropriate rotation case."},
+        {"type": "qa", "q": "How do deletion and recycling connect?", "a": "The native move is a later-phase service. Once it confirms success, the worker calls the catalog's remove operation, which deletes the record from the ID lookup and the AVL bucket or node."},
+        {"type": "qa", "q": "How do you know your tree stays correct?", "a": "The tests check all four rotations, bucket behavior, deletion cases and random operations against a separate reference. validate() checks ordering, balance, stored heights and counts."},
+        {"type": "qa", "q": "What if I ask you to return every record?", "a": "Producing n records still takes O(n) time. The logarithmic claim is about the balanced search path and structural work, not the cost of outputting an arbitrary amount of data."}
+      ]
+    },
+    {
+      "title": "6. Questions I am likely to get: the application",
+      "blocks": [
+        {"type": "qa", "q": "Are equal-size files duplicates?", "a": "They are candidates. I still calculate SHA-256, because different data can have the same number of bytes."},
+        {"type": "qa", "q": "Why not identify a file by its name?", "a": "Equal names can exist in different folders. The normalized absolute path supplies the record identity; the scan and filesystem metadata help validate the input."},
+        {"type": "qa", "q": "Does the AVL tree make hashing faster?", "a": "Its direct role is date organization and filtering. Hashing still has to read candidate bytes. Date filtering may reduce the candidate set, but the tree does not calculate SHA-256."},
+        {"type": "qa", "q": "What if a file changes after scanning?", "a": "Read paths check the recorded state and revalidate it. A mismatch is reported. A snapshot describes recorded metadata; it does not lock every original file forever. Rescanning discovers later changes."},
+        {"type": "qa", "q": "What happens if one folder cannot be read?", "a": "The scanner records an issue and continues with other accessible paths. The warning should remain visible so the user understands the scan's coverage."},
+        {"type": "qa", "q": "Does selecting older copies delete them?", "a": "No. It only changes the selection. The final workflow requires a separate reviewed and explicitly confirmed recycle plan."},
+        {"type": "qa", "q": "Did you personally implement every final feature?", "a": "I led the foundation and later repository integration. Binuka led Phase 2 and Nileesha led Phase 3. Final corrections and recycling completion involved shared work and coding-assistant support."},
+        {"type": "qa", "q": "What would you improve next?", "a": "I would measure larger real folder collections and the cost of populating the desktop views. The current correctness fixtures do not prove responsiveness for millions of records."}
+      ]
+    },
+    {
+      "title": "7. My last-page revision sheet",
+      "blocks": [
+        {"type": "table", "headers": ["Prompt", "My key answer"], "rows": [["My role", "Discover, identify, index, filter, exact-check and hand over."], ["AVL key", "Full modification timestamp; equal keys have file-ID buckets."], ["AVL repair", "LL/right; RR/left; LR/left then right; RL/right then left."], ["Complexity", "O(log u) structural operations; O(log u + k) date retrieval."], ["Exact matching", "Repeated size first, streamed SHA-256 second; names are not proof."], ["Safety during analysis", "Read-only operations, state checks, warnings and cancellation."], ["My handoff", "Versioned records/results for the analysis and presentation phases."]]},
+        {"type": "h", "text": "My demonstration order"},
+        {"type": "p", "text": "1. Start the demo and explain the selected folders.<br/>2. Show metadata and an exact group with differently named copies.<br/>3. Apply a date or extension filter.<br/>4. Open the AVL explorer and explain timestamp buckets.<br/>5. Run the isolated operation demo and draw one rotation.<br/>6. Hand over: 'Binuka can now explain how we find related content when the bytes are not identical.'"},
+        {"type": "code", "text": ".venv\\Scripts\\python.exe -m filewise --demo\n.venv\\Scripts\\python.exe -m filewise --avl-demo"},
+        {"type": "h", "text": "How I should practise"},
+        {"type": "p", "text": "Read the short introduction once, close the report, and explain the memory chain in my own words. Then draw a rotation and an equal-timestamp bucket without looking. Finally, ask a teammate to interrupt with 'why?' at each stage. If I can explain the decision and demonstrate it, I do not need to remember the exact wording."},
+        {"type": "small", "text": "Recorded evidence, 30 November 2026: the full integrated suite passed 113 tests with one permission-dependent symlink skip. The separate audit checked 20,000 mixed AVL operations and 800 reference ranges. These are team verification results, not a claim that I personally authored every test. No new test run is implied by this report's preparation date."}
+      ]
+    }
+  ]
+}
